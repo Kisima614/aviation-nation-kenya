@@ -1,0 +1,701 @@
+:root {
+  --navy: #071525;
+  --navy-light: #10263d;
+  --gold: #d6ae60;
+  --gold-light: #f2d596;
+  --white: #ffffff;
+  --background: #f5f7fa;
+  --text: #17283b;
+  --muted: #667589;
+  --border: #dce3eb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 100px;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--background);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--navy);
+  color: white;
+  padding: 18px 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #ffffff20;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  line-height: 1.3;
+}
+
+.brand-icon {
+  font-size: 35px;
+  color: var(--gold);
+}
+
+.brand small {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 6px;
+  color: var(--gold);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  font-size: 14px;
+}
+
+nav a:hover {
+  color: var(--gold);
+}
+
+.nav-button {
+  padding: 10px 20px;
+  background: var(--gold);
+  color: var(--navy);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.hero {
+  min-height: 650px;
+  display: flex;
+  align-items: center;
+  padding: 90px 8%;
+  color: white;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(7, 21, 37, 0.94),
+      rgba(7, 21, 37, 0.35)
+    ),
+    url("/images/helicopter.jpg");
+  background-color: var(--navy);
+  background-position: center;
+  background-size: cover;
+}
+
+.hero-content {
+  max-width: 750px;
+}
+
+.eyebrow {
+  display: inline-block;
+  color: #a47a32;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+.hero .eyebrow,
+.private-section .eyebrow {
+  color: var(--gold-light);
+}
+
+.hero h1 {
+  font-size: clamp(42px, 6vw, 80px);
+  line-height: 1.08;
+  margin: 22px 0;
+  letter-spacing: -2px;
+}
+
+.hero p {
+  max-width: 580px;
+  font-size: 19px;
+  color: #e0e7ef;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-top: 30px;
+}
+
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 25px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 800;
+  transition: 0.2s ease;
+}
+
+.primary-button {
+  background: var(--gold);
+  color: var(--navy);
+  border: 1px solid var(--gold);
+}
+
+.primary-button:hover {
+  background: var(--gold-light);
+  transform: translateY(-2px);
+}
+
+.secondary-button {
+  color: white;
+  background: transparent;
+  border: 1px solid #ffffff90;
+}
+
+.secondary-button:hover {
+  background: #ffffff20;
+}
+
+.hero-price {
+  margin-top: 35px;
+  font-size: 16px;
+}
+
+.hero-price strong {
+  color: var(--gold-light);
+  font-size: 22px;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 30px 6%;
+  background: var(--navy-light);
+  color: white;
+}
+
+.features div {
+  padding: 15px;
+  text-align: center;
+  border-right: 1px solid #ffffff20;
+}
+
+.features div:last-child {
+  border: none;
+}
+
+.features strong {
+  display: block;
+  color: var(--gold-light);
+  font-size: 19px;
+}
+
+.features span {
+  display: block;
+  font-size: 13px;
+  margin-top: 5px;
+  color: #d0d9e4;
+}
+
+.section {
+  padding: 80px 6%;
+  max-width: 1500px;
+  margin: auto;
+}
+
+.section-heading {
+  text-align: center;
+  max-width: 750px;
+  margin: 0 auto 45px;
+}
+
+.section-heading h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.2;
+  margin: 12px 0;
+  color: var(--navy);
+}
+
+.section-heading p {
+  color: var(--muted);
+}
+
+.package-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.package-card {
+  background: white;
+  padding: 35px 25px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  text-align: center;
+  box-shadow: 0 8px 30px #07152508;
+  transition: 0.2s ease;
+}
+
+.package-card:hover {
+  border-color: var(--gold);
+  transform: translateY(-5px);
+}
+
+.package-icon {
+  font-size: 40px;
+  color: #a47a32;
+}
+
+.package-card h3 {
+  font-size: 25px;
+  margin: 12px 0;
+}
+
+.price {
+  color: var(--navy);
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.package-card p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.package-card hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 25px 0;
+}
+
+.package-card .primary-button {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.private-section {
+  padding: 90px 8%;
+  background:
+    linear-gradient(
+      90deg,
+      #071525f5,
+      #07152560
+    ),
+    url("/images/private-helicopter.jpg");
+  background-color: var(--navy);
+  background-position: center;
+  background-size: cover;
+  color: white;
+}
+
+.private-section > div {
+  max-width: 650px;
+}
+
+.private-section h2 {
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 1.2;
+  margin: 15px 0;
+}
+
+.private-section p {
+  color: #dbe3ed;
+  font-size: 17px;
+}
+
+.private-section h3 {
+  color: var(--gold-light);
+  font-size: 30px;
+}
+
+.booking-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 25px;
+  align-items: start;
+}
+
+.booking-form,
+.booking-summary {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 5px 25px #07152508;
+}
+
+.booking-form h3 {
+  font-size: 21px;
+  margin: 30px 0 18px;
+  color: var(--navy);
+}
+
+.booking-form h3:first-child {
+  margin-top: 0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 13px;
+  background: #fafbfd;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  outline: none;
+  font-size: 16px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #a47a32;
+  box-shadow: 0 0 0 3px #d6ae6025;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.passenger-card {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 18px;
+  margin-bottom: 15px;
+}
+
+.passenger-card h4 {
+  margin: 0 0 15px;
+  color: var(--navy);
+}
+
+.booking-notice {
+  background: #fff8e9;
+  border-left: 3px solid var(--gold);
+  padding: 14px;
+  font-size: 13px;
+  border-radius: 4px;
+  margin-top: 25px;
+}
+
+.booking-summary {
+  position: sticky;
+  top: 110px;
+}
+
+.booking-summary h3 {
+  margin-top: 0;
+  font-size: 23px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.summary-row span {
+  color: var(--muted);
+}
+
+.summary-row strong {
+  text-align: right;
+}
+
+.total {
+  padding: 20px;
+  margin: 22px 0;
+  border-radius: 8px;
+  background: var(--navy);
+  color: white;
+}
+
+.total span {
+  display: block;
+  font-size: 13px;
+}
+
+.total strong {
+  display: block;
+  color: var(--gold-light);
+  font-size: 32px;
+  margin-top: 5px;
+}
+
+.payment-method {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f2faf3;
+  border: 1px solid #c9e3cb;
+  padding: 15px;
+  border-radius: 7px;
+  margin-bottom: 20px;
+}
+
+.payment-method strong {
+  color: #16823b;
+  font-size: 22px;
+}
+
+.payment-method span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.terms {
+  flex-direction: row;
+  align-items: flex-start;
+  font-size: 12px;
+  font-weight: 400;
+  margin: 20px 0;
+}
+
+.terms input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.pay-button {
+  width: 100%;
+  min-height: 50px;
+}
+
+.booking-summary small {
+  display: block;
+  margin-top: 15px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.status-message {
+  padding: 12px;
+  background: #fff8e9;
+  border: 1px solid #e8d6aa;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.about-section a {
+  color: #8b6427;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  background: var(--navy);
+  color: white;
+  padding: 50px 6% 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 25px;
+}
+
+.footer h3,
+.footer h4 {
+  color: var(--gold-light);
+}
+
+.footer p,
+.footer a {
+  font-size: 14px;
+  color: #c2cdd9;
+  overflow-wrap: anywhere;
+}
+
+.footer a {
+  display: block;
+  margin: 8px 0;
+}
+
+.copyright {
+  grid-column: 1 / -1;
+  border-top: 1px solid #ffffff20;
+  padding-top: 20px;
+  text-align: center;
+  color: #a5b4c4;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .booking-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-summary {
+    position: static;
+  }
+
+  .features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .features div {
+    border: none;
+  }
+
+  .package-grid {
+    gap: 12px;
+  }
+
+  .package-card {
+    padding: 25px 15px;
+  }
+
+  .price {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 600px) {
+  .header {
+    padding: 12px 5%;
+    gap: 12px;
+  }
+
+  .brand {
+    font-size: 15px;
+  }
+
+  .brand-icon {
+    font-size: 28px;
+  }
+
+  nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .nav-button {
+    padding: 8px 12px;
+  }
+
+  .hero {
+    min-height: 550px;
+    padding: 65px 6%;
+    background-position: 65% center;
+  }
+
+  .hero h1 {
+    font-size: 43px;
+  }
+
+  .hero p {
+    font-size: 16px;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .features {
+    padding: 20px 3%;
+  }
+
+  .features strong {
+    font-size: 16px;
+  }
+
+  .features span {
+    font-size: 12px;
+  }
+
+  .section {
+    padding: 50px 5%;
+  }
+
+  .package-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .package-card {
+    padding: 25px;
+  }
+
+  .price {
+    font-size: 34px;
+  }
+
+  .private-section {
+    padding: 60px 6%;
+  }
+
+  .booking-form,
+  .booking-summary {
+    padding: 18px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .passenger-card {
+    padding: 14px;
+  }
+
+  .footer {
+    grid-template-columns: 1fr;
+    padding: 35px 6% 20px;
+  }
+}
