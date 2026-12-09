@@ -8,6 +8,34 @@ const PACKAGES = [
   { minutes: 120, price: 25000, label: "2 Hours" }
 ];
 
+const GALLERY = [
+  {
+    image: "/images/helicopter.jpg",
+    title: "Helicopter Experience",
+    description: "Discover Kenya from above."
+  },
+  {
+    image: "/images/fleet.jpg",
+    title: "Helicopter Aviation",
+    description: "Explore helicopter travel."
+  },
+  {
+    image: "/images/private-helicopter.jpg",
+    title: "Private Charter",
+    description: "Personalized flight experiences."
+  },
+  {
+    image: "/images/helicopter-white.jpg",
+    title: "Scenic Flights",
+    description: "Explore new destinations."
+  },
+  {
+    image: "/images/interior.jpg",
+    title: "Passenger Cabin",
+    description: "A preview of helicopter seating."
+  }
+];
+
 const money = (amount) =>
   "KSh " + amount.toLocaleString("en-KE");
 
@@ -17,6 +45,7 @@ export default function Home() {
   const [seats, setSeats] = useState(1);
   const [passengers, setPassengers] = useState([]);
   const [message, setMessage] = useState("");
+  const [activeImage, setActiveImage] = useState(null);
 
   const selected = PACKAGES.find(
     (item) => item.minutes === duration
@@ -26,10 +55,7 @@ export default function Home() {
     33000 * (selected.price / 15000)
   );
 
-  const helicopters =
-    bookingType === "private"
-      ? Math.ceil(seats / 4)
-      : 0;
+  const helicopters = Math.ceil(seats / 4);
 
   const total =
     bookingType === "private"
@@ -39,19 +65,16 @@ export default function Home() {
   function updatePassenger(index, field, value) {
     setPassengers((previous) => {
       const updated = [...previous];
-
       updated[index] = {
         ...updated[index],
         [field]: value
       };
-
       return updated;
     });
   }
 
   function handleBooking(event) {
     event.preventDefault();
-
     setMessage(
       "Online payments are not yet enabled. " +
       "No payment has been collected and no booking " +
@@ -62,7 +85,7 @@ export default function Home() {
   return (
     <main>
       <header className="header">
-        <a href="#" className="brand">
+        <a href="#home" className="brand">
           <span className="brand-icon">✈</span>
           <div>
             AVIATION NATION
@@ -73,7 +96,7 @@ export default function Home() {
         <nav>
           <a href="#home">Home</a>
           <a href="#packages">Flights</a>
-          <a href="#about">About</a>
+          <a href="#gallery">Gallery</a>
           <a href="#booking" className="nav-button">
             Book Flight
           </a>
@@ -95,7 +118,7 @@ export default function Home() {
           <p>
             Experience Kenya from a different perspective
             with scenic helicopter flights, private charters
-            and flexible destinations.
+            and customized destinations.
           </p>
 
           <div className="hero-actions">
@@ -103,8 +126,8 @@ export default function Home() {
               Book Your Flight
             </a>
 
-            <a href="#packages" className="secondary-button">
-              Explore Packages
+            <a href="#gallery" className="secondary-button">
+              Explore Helicopters
             </a>
           </div>
 
@@ -116,8 +139,8 @@ export default function Home() {
 
       <section className="features">
         <div>
-          <strong>4 Seats</strong>
-          <span>Per helicopter</span>
+          <strong>Individual Seats</strong>
+          <span>Flexible passenger bookings</span>
         </div>
 
         <div>
@@ -132,17 +155,21 @@ export default function Home() {
 
         <div>
           <strong>M-Pesa</strong>
-          <span>Planned online payments</span>
+          <span>Payment integration pending</span>
         </div>
       </section>
 
       <section className="section" id="packages">
         <div className="section-heading">
-          <span className="eyebrow">FLIGHT EXPERIENCES</span>
+          <span className="eyebrow">
+            FLIGHT EXPERIENCES
+          </span>
+
           <h2>Choose Your Flight Package</h2>
+
           <p>
-            Select your preferred flight duration.
-            Prices are per passenger for individual bookings.
+            Select your preferred duration.
+            Individual prices are per passenger.
           </p>
         </div>
 
@@ -160,18 +187,22 @@ export default function Home() {
                 {money(item.price)}
               </div>
 
-              <p>Per seat</p>
+              <p>Per passenger</p>
 
               <hr />
 
               <p>Custom pickup location</p>
               <p>Flexible destination</p>
+              <p>Individual and group bookings</p>
               <p>Subject to flight availability</p>
 
               <a
                 href="#booking"
                 className="primary-button"
-                onClick={() => setDuration(item.minutes)}
+                onClick={() => {
+                  setDuration(item.minutes);
+                  setBookingType("individual");
+                }}
               >
                 Select Package
               </a>
@@ -189,10 +220,10 @@ export default function Home() {
           <h2>Private Helicopter Charter</h2>
 
           <p>
-            Reserve an entire four-seat helicopter for
-            your family, friends or business trip.
-            Multiple helicopters can be requested
-            for larger groups.
+            Request an entire helicopter for your family,
+            friends, special occasion or business trip.
+            Multiple helicopters can be requested for
+            larger groups.
           </p>
 
           <h3>KSh 33,000 / Hour</h3>
@@ -203,7 +234,7 @@ export default function Home() {
             onClick={() => {
               setBookingType("private");
               setDuration(60);
-              setSeats(4);
+              setSeats(3);
             }}
           >
             Book Private Flight
@@ -211,16 +242,131 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section" id="gallery">
+        <div className="section-heading">
+          <span className="eyebrow">
+            AVIATION EXPERIENCE
+          </span>
+
+          <h2>Helicopter Gallery</h2>
+
+          <p>
+            Explore helicopter designs, private flight
+            experiences and passenger cabins.
+            Images are illustrative and do not guarantee
+            a particular aircraft or operator.
+          </p>
+        </div>
+
+        <div className="gallery-grid">
+          {GALLERY.map((item) => (
+            <article
+              className="gallery-card"
+              key={item.image}
+            >
+              <button
+                type="button"
+                className="gallery-image-button"
+                onClick={() => setActiveImage(item)}
+                aria-label={"View " + item.title}
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  loading="lazy"
+                />
+              </button>
+
+              <div className="gallery-description">
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {activeImage && (
+        <div
+          className="image-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeImage.title}
+          onClick={() => setActiveImage(null)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setActiveImage(null);
+            }
+          }}
+        >
+          <button
+            type="button"
+            className="close-image"
+            aria-label="Close photograph"
+            autoFocus
+            onClick={() => setActiveImage(null)}
+          >
+            ×
+          </button>
+
+          <img
+            src={activeImage.image}
+            alt={activeImage.title}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
+
+      <section className="cabin-section">
+        <div className="cabin-image">
+          <img
+            src="/images/interior.jpg"
+            alt="Helicopter passenger cabin"
+            loading="lazy"
+          />
+        </div>
+
+        <div className="cabin-content">
+          <span className="eyebrow">
+            PASSENGER EXPERIENCE
+          </span>
+
+          <h2>Experience Helicopter Travel</h2>
+
+          <p>
+            Enjoy a unique perspective of Kenya through
+            scenic flights and customized travel experiences.
+          </p>
+
+          <p>
+            Aircraft seating, passenger capacity and cabin
+            configuration depend on the assigned helicopter
+            and operator approval.
+          </p>
+
+          <a href="#booking" className="primary-button">
+            Plan Your Flight
+          </a>
+        </div>
+      </section>
+
       <section className="section booking-section" id="booking">
         <div className="section-heading">
-          <span className="eyebrow">RESERVATIONS</span>
+          <span className="eyebrow">
+            RESERVATIONS
+          </span>
+
           <h2>Book Your Helicopter Flight</h2>
+
           <p>
             Enter your preferred flight details below.
           </p>
         </div>
 
-        <form className="booking-grid" onSubmit={handleBooking}>
+        <form
+          className="booking-grid"
+          onSubmit={handleBooking}
+        >
           <div className="booking-form">
             <h3>1. Flight Details</h3>
 
@@ -287,7 +433,7 @@ export default function Home() {
               </label>
 
               <label>
-                Preferred Departure Time
+                Preferred Departure Time (EAT)
                 <input
                   type="time"
                   name="flightTime"
@@ -299,7 +445,7 @@ export default function Home() {
                 Pickup Location
                 <input
                   name="pickup"
-                  placeholder="Enter your pickup location"
+                  placeholder="Enter pickup location"
                   required
                 />
               </label>
@@ -317,7 +463,7 @@ export default function Home() {
                 Drop-off Location
                 <input
                   name="dropoff"
-                  placeholder="Enter your drop-off location"
+                  placeholder="Enter drop-off location"
                   required
                 />
               </label>
@@ -371,7 +517,10 @@ export default function Home() {
             <h3>3. Passenger Manifest</h3>
 
             {Array.from({ length: seats }, (_, index) => (
-              <div className="passenger-card" key={index}>
+              <div
+                className="passenger-card"
+                key={index}
+              >
                 <h4>Passenger {index + 1}</h4>
 
                 <div className="form-grid">
@@ -392,7 +541,7 @@ export default function Home() {
                   </label>
 
                   <label>
-                    ID / Passport / Travel Document
+                    ID / Passport Number
                     <input
                       value={
                         passengers[index]?.identity || ""
@@ -422,7 +571,9 @@ export default function Home() {
             </label>
 
             <p className="booking-notice">
-              All flights are subject to operator approval,
+              Preview only. Use sample details, not real
+              identity document numbers. All flights are
+              subject to licensed operator approval,
               aircraft availability, weather conditions,
               passenger weight limits and approved
               landing locations.
@@ -453,8 +604,15 @@ export default function Home() {
 
             {bookingType === "private" && (
               <div className="summary-row">
-                <span>Helicopters Required</span>
+                <span>Estimated Helicopters</span>
                 <strong>{helicopters}</strong>
+              </div>
+            )}
+
+            {bookingType === "private" && (
+              <div className="summary-row">
+                <span>Reservation Type</span>
+                <strong>Entire Aircraft</strong>
               </div>
             )}
 
@@ -498,10 +656,10 @@ export default function Home() {
 
             <label className="terms">
               <input type="checkbox" required />
+
               <span>
-                I understand that this is an estimated
-                booking and that flight availability
-                must be confirmed.
+                I understand that prices are estimates
+                and flight availability must be confirmed.
               </span>
             </label>
 
@@ -513,14 +671,17 @@ export default function Home() {
             </button>
 
             {message && (
-              <p role="status" className="status-message">
+              <p
+                role="status"
+                className="status-message"
+              >
                 {message}
               </p>
             )}
 
             <small>
-              Payment integration pending. No money will
-              be collected through this preview.
+              Preview mode. Payment processing and
+              booking confirmation are not yet enabled.
             </small>
           </aside>
         </form>
@@ -529,6 +690,7 @@ export default function Home() {
       <section className="section about-section" id="about">
         <div className="section-heading">
           <span className="eyebrow">ABOUT US</span>
+
           <h2>Aviation Nation Kenya</h2>
 
           <p>
@@ -552,15 +714,19 @@ export default function Home() {
 
         <div>
           <h4>Contact Us</h4>
+
           <a href="mailto:avationnationkenya@gmail.com">
             avationnationkenya@gmail.com
           </a>
+
           <p>Kenya</p>
         </div>
 
         <div>
           <h4>Quick Links</h4>
+
           <a href="#packages">Flight Packages</a>
+          <a href="#gallery">Helicopter Gallery</a>
           <a href="#booking">Book a Flight</a>
           <a href="#about">About Us</a>
         </div>
@@ -570,6 +736,181 @@ export default function Home() {
           All rights reserved.
         </div>
       </footer>
+
+      <style jsx global>{`
+        .gallery-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 22px;
+        }
+
+        .gallery-card {
+          background: white;
+          border: 1px solid #dce3eb;
+          border-radius: 14px;
+          overflow: hidden;
+          box-shadow: 0 8px 25px #07152510;
+        }
+
+        .gallery-image-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          border: 0;
+          background: #071525;
+          overflow: hidden;
+        }
+
+        .gallery-card img {
+          display: block;
+          width: 100%;
+          height: 300px;
+          object-fit: cover;
+          transition: transform 0.4s ease;
+        }
+
+        .gallery-card img:hover {
+          transform: scale(1.05);
+        }
+
+        .gallery-description {
+          padding: 20px;
+        }
+
+        .gallery-description h3 {
+          color: #071525;
+          margin: 0 0 8px;
+          font-size: 20px;
+        }
+
+        .gallery-description p {
+          color: #667589;
+          font-size: 14px;
+          margin: 0;
+        }
+
+        .cabin-section {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          background: #071525;
+          color: white;
+          align-items: stretch;
+        }
+
+        .cabin-image img {
+          width: 100%;
+          height: 100%;
+          max-height: 550px;
+          min-height: 400px;
+          object-fit: cover;
+          display: block;
+        }
+
+        .cabin-content {
+          padding: 60px 10%;
+          align-self: center;
+        }
+
+        .cabin-content .eyebrow {
+          color: #f2d596;
+        }
+
+        .cabin-content h2 {
+          font-size: clamp(30px, 4vw, 45px);
+          line-height: 1.2;
+        }
+
+        .cabin-content p {
+          color: #d0d9e4;
+        }
+
+        .cabin-content .primary-button {
+          margin-top: 20px;
+        }
+
+        .image-modal {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          background: rgba(0, 0, 0, 0.94);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+        }
+
+        .image-modal img {
+          max-width: 95%;
+          max-height: 85vh;
+          object-fit: contain;
+          border-radius: 8px;
+        }
+
+        .close-image {
+          position: absolute;
+          top: 15px;
+          right: 20px;
+          background: transparent;
+          border: 0;
+          color: white;
+          font-size: 45px;
+          cursor: pointer;
+        }
+
+        @media (max-width: 900px) {
+          .gallery-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .gallery-card img {
+            height: 260px;
+          }
+        }
+
+        @media (max-width: 600px) {
+          .gallery-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+          }
+
+          .gallery-card img {
+            height: 220px;
+          }
+
+          .gallery-description {
+            padding: 12px;
+          }
+
+          .gallery-description h3 {
+            font-size: 15px;
+          }
+
+          .gallery-description p {
+            font-size: 12px;
+          }
+
+          .gallery-card:last-child {
+            grid-column: 1 / -1;
+          }
+
+          .gallery-card:last-child img {
+            height: 320px;
+          }
+
+          .cabin-section {
+            grid-template-columns: 1fr;
+          }
+
+          .cabin-image img {
+            min-height: 0;
+            height: 350px;
+          }
+
+          .cabin-content {
+            padding: 35px 6%;
+          }
+        }
+      `}</style>
     </main>
   );
 }
