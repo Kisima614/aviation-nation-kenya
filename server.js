@@ -23,35 +23,67 @@ const {
   verifyPayment
 } = require("./lib/zetupay");
 
+const {
+  parseWebhook,
+  getWebhookId
+} = require("./lib/webhook");
+
 const app = express();
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:"],
-        connectSrc: ["'self'"],
-        objectSrc: ["'none'"],
-        frameAncestors: ["'none'"]
-      }
+// ========================================
+// SECURITY
+// ========================================
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"]
     }
-  })
-);
+  }
+}));
 
-app.use(express.json({ limit: "100kb" }));
+// Preserve the original webhook request body.
 
-app.use("/api/", rateLimit({
+app.use(express.json({
+  limit: "100kb",
+
+  verify: (req, res, buffer) => {
+    if (
+      req.path === "/api/payment/webhook"
+    ) {
+      req.rawBody = Buffer.from(buffer);
+    }
+  }
+}));
+
+const apiLimiter = rateLimit({
   windowMs: 60000,
   limit: 100,
   standardHeaders: true,
+  legacyHeaders: false,
+
+  skip: (req) =>
+    req.originalUrl.split("?")[0] ===
+      "/api/payment/webhook"
+});
+
+app.use("/api/", apiLimiter);
+
+const paymentLimiter = rateLimit({
+  windowMs: 60000,
+  limit: 10,
+  standardHeaders: true,
   legacyHeaders: false
-}));
+});
 
 const PORT = process.env.PORT || 3000;
 
@@ -122,6 +154,7 @@ function sendError(res, error) {
 
   return res.status(status).json({
     success: false,
+
     message: status === 500
       ? "Unable to complete your request. Please contact support."
       : error.message
@@ -423,7 +456,13 @@ app.get("/api/health", (req, res) => {
     success: true,
     service: "Aviation Nation Kenya",
     server: "Express",
-    status: "running"
+    status: "running",
+
+    bookingsEnabled:
+      process.env.BOOKINGS_ENABLED === "true",
+
+    paymentsEnabled:
+      process.env.PAYMENTS_ENABLED === "true"
   });
 });
 
@@ -506,7 +545,7 @@ app.post("/api/quote", (req, res) => {
     });
 
   } catch (error) {
-    sendError(res, error);
+    return sendError(res, error);
   }
 });
 
@@ -776,6 +815,7 @@ app.post(
                 start,
                 end,
                 expiresAt,
+
                 status: "reserved",
 
                 createdAt:
@@ -822,17 +862,6 @@ app.post(
 );
 
 // ========================================
-// PAYMENT RATE LIMIT
-// ========================================
-
-const paymentLimiter = rateLimit({
-  windowMs: 60000,
-  limit: 10,
-  standardHeaders: true,
-  legacyHeaders: false
-});
-
-// ========================================
 // INITIATE MPESA STK PUSH
 // ========================================
 
@@ -854,9 +883,7 @@ app.post(
         );
       }
 
-      if (
-        !process.env.ZETUPAY_SECRET_KEY
-      ) {
+      if (!process.env.ZETUPAY_SECRET_KEY) {
         throw appError(
           "Payment service unavailable.",
           503
@@ -1066,24 +1093,56 @@ app.post(
         reference
       });
 
-      await bookingRef.update({
-        paymentProvider: "ZetuPay",
+      await db.runTransaction(
+        async (transaction) => {
+          const snapshot =
+            await transaction.get(bookingRef);
 
-        paymentKey:
-          payment.paymentKey,
+          if (!snapshot.exists) {
+            throw new Error(
+              "Booking unavailable."
+            );
+          }
 
-        waveTransactionId:
-          payment.waveTransactionId,
+          const current = snapshot.data();
 
-        checkoutRequestId:
-          payment.checkoutRequestId || null,
+          if (
+            current.paymentStatus === "paid"
+          ) {
+            return;
+          }
 
-        paymentInitiationStatus:
-          "submitted",
+          if (
+            current.paymentStatus !== "processing"
+          ) {
+            throw new Error(
+              "Payment requires review."
+            );
+          }
 
-        updatedAt:
-          FieldValue.serverTimestamp()
-      });
+          transaction.update(
+            bookingRef,
+            {
+              paymentProvider: "ZetuPay",
+
+              paymentKey:
+                payment.paymentKey,
+
+              waveTransactionId:
+                payment.waveTransactionId,
+
+              checkoutRequestId:
+                payment.checkoutRequestId || null,
+
+              paymentInitiationStatus:
+                "submitted",
+
+              updatedAt:
+                FieldValue.serverTimestamp()
+            }
+          );
+        }
+      );
 
       res.set("Cache-Control", "no-store");
 
@@ -1101,13 +1160,33 @@ app.post(
     } catch (error) {
       if (paymentClaimed && bookingRef) {
         try {
-          await bookingRef.update({
-            paymentInitiationStatus:
-              "requires_review",
+          const db = getDb();
 
-            updatedAt:
-              FieldValue.serverTimestamp()
-          });
+          await db.runTransaction(
+            async (transaction) => {
+              const snapshot =
+                await transaction.get(
+                  bookingRef
+                );
+
+              if (
+                snapshot.exists &&
+                snapshot.data().paymentStatus !==
+                  "paid"
+              ) {
+                transaction.update(
+                  bookingRef,
+                  {
+                    paymentInitiationStatus:
+                      "requires_review",
+
+                    updatedAt:
+                      FieldValue.serverTimestamp()
+                  }
+                );
+              }
+            }
+          );
 
         } catch {
           console.error(
@@ -1132,12 +1211,56 @@ app.post(
 );
 
 // ========================================
-// VERIFY PAYMENT
+// VALIDATE WEBHOOK AGAINST BOOKING
+// ========================================
+
+function authorizeWebhookBooking(
+  booking,
+  webhook
+) {
+  if (
+    webhook.reference !== booking.reference ||
+    webhook.amount !== booking.amount ||
+    (
+      webhook.currency !== null &&
+      webhook.currency !== "KES"
+    )
+  ) {
+    throw appError(
+      "Webhook does not match booking.",
+      409
+    );
+  }
+
+  if (
+    !booking.paymentKey ||
+    !booking.waveTransactionId
+  ) {
+    throw appError(
+      "Payment identifiers are not yet available.",
+      503
+    );
+  }
+
+  if (
+    webhook.waveTransactionId !==
+      booking.waveTransactionId
+  ) {
+    throw appError(
+      "Transaction identifier mismatch.",
+      409
+    );
+  }
+}
+
+// ========================================
+// VERIFY AND RECONCILE PAYMENT
 // ========================================
 
 async function reconcilePayment(
   reference,
-  accessToken
+  accessToken,
+  authenticatedWebhook = null
 ) {
   const db = getDb();
 
@@ -1156,12 +1279,30 @@ async function reconcilePayment(
 
   const booking = snapshot.data();
 
-  authorizeBooking(
-    booking,
-    accessToken
-  );
+  if (authenticatedWebhook) {
+    authorizeWebhookBooking(
+      booking,
+      authenticatedWebhook
+    );
+  } else {
+    authorizeBooking(
+      booking,
+      accessToken
+    );
+  }
 
   if (booking.paymentStatus === "paid") {
+    if (
+      authenticatedWebhook &&
+      booking.mpesaReceipt !==
+        authenticatedWebhook.receiptNumber
+    ) {
+      throw appError(
+        "Receipt mismatch.",
+        409
+      );
+    }
+
     return {
       reference,
       paymentStatus: "paid",
@@ -1189,6 +1330,9 @@ async function reconcilePayment(
     };
   }
 
+  // Independently query the payment provider.
+  // A webhook alone cannot confirm payment.
+
   const payment = await verifyPayment({
     paymentKey:
       booking.paymentKey,
@@ -1206,6 +1350,13 @@ async function reconcilePayment(
   });
 
   if (!payment.verified) {
+    if (authenticatedWebhook) {
+      throw appError(
+        "Payment verification is pending.",
+        503
+      );
+    }
+
     return {
       reference,
       paymentStatus: "processing",
@@ -1216,6 +1367,17 @@ async function reconcilePayment(
       message:
         "Payment has not yet been verified."
     };
+  }
+
+  if (
+    authenticatedWebhook &&
+    payment.receiptNumber !==
+      authenticatedWebhook.receiptNumber
+  ) {
+    throw appError(
+      "Payment receipt requires review.",
+      409
+    );
   }
 
   const lockRef = db
@@ -1230,6 +1392,14 @@ async function reconcilePayment(
   const paymentRef = db
     .collection("payments")
     .doc(receiptId);
+
+  const webhookId = getWebhookId(
+    payment.waveTransactionId
+  );
+
+  const transactionRef = db
+    .collection("payment_transactions")
+    .doc(webhookId);
 
   return db.runTransaction(
     async (transaction) => {
@@ -1248,14 +1418,31 @@ async function reconcilePayment(
       const current =
         currentSnapshot.data();
 
-      authorizeBooking(
-        current,
-        accessToken
-      );
+      if (authenticatedWebhook) {
+        authorizeWebhookBooking(
+          current,
+          authenticatedWebhook
+        );
+      } else {
+        authorizeBooking(
+          current,
+          accessToken
+        );
+      }
 
       if (
         current.paymentStatus === "paid"
       ) {
+        if (
+          current.mpesaReceipt !==
+            payment.receiptNumber
+        ) {
+          throw appError(
+            "Receipt requires review.",
+            409
+          );
+        }
+
         return {
           reference,
           paymentStatus: "paid",
@@ -1272,7 +1459,8 @@ async function reconcilePayment(
         current.waveTransactionId !==
           payment.waveTransactionId ||
         current.amount !== payment.amount ||
-        current.currency !== "KES"
+        current.currency !== "KES" ||
+        payment.currency !== "KES"
       ) {
         throw appError(
           "Payment requires manual verification.",
@@ -1283,13 +1471,44 @@ async function reconcilePayment(
       const existingPayment =
         await transaction.get(paymentRef);
 
+      const existingTransaction =
+        await transaction.get(transactionRef);
+
       if (
         existingPayment.exists &&
-        existingPayment.data().reference !==
-          reference
+        (
+          existingPayment.data().reference !==
+            reference ||
+          existingPayment.data().waveTransactionId !==
+            payment.waveTransactionId
+        )
       ) {
         throw appError(
           "Payment receipt requires review.",
+          409
+        );
+      }
+
+      if (
+        existingTransaction.exists &&
+        (
+          existingTransaction.data().reference !==
+            reference ||
+          existingTransaction.data().receiptNumber !==
+            payment.receiptNumber
+        )
+      ) {
+        throw appError(
+          "Duplicate transaction requires review.",
+          409
+        );
+      }
+
+      if (
+        !Array.isArray(current.helicopterIds)
+      ) {
+        throw appError(
+          "Aircraft records require review.",
           409
         );
       }
@@ -1325,6 +1544,14 @@ async function reconcilePayment(
       const canConfirm =
         current.start > Date.now() &&
         current.paymentStatus === "processing" &&
+        current.helicopterIds.length > 0 &&
+        current.helicopterIds.length ===
+          Math.ceil(
+            current.seats /
+            SEATS_PER_HELICOPTER
+          ) &&
+        new Set(current.helicopterIds).size ===
+          current.helicopterIds.length &&
         reservations.every(
           (reservation, index) =>
             reservation.exists &&
@@ -1348,6 +1575,8 @@ async function reconcilePayment(
       const bookingStatus = canConfirm
         ? "paid_pending_operator_confirmation"
         : "paid_requires_review";
+
+      // Record verified payment.
 
       transaction.set(
         paymentRef,
@@ -1373,11 +1602,46 @@ async function reconcilePayment(
         { merge: true }
       );
 
+      // Prevent duplicate transaction processing.
+
+      transaction.set(
+        transactionRef,
+        {
+          reference,
+
+          waveTransactionId:
+            payment.waveTransactionId,
+
+          receiptNumber:
+            payment.receiptNumber,
+
+          amount:
+            payment.amount,
+
+          status:
+            "processed",
+
+          source:
+            authenticatedWebhook
+              ? "webhook"
+              : "status_check",
+
+          processedAt:
+            FieldValue.serverTimestamp()
+        },
+        { merge: true }
+      );
+
+      // Update booking payment status.
+
       transaction.update(
         bookingRef,
         {
           paymentStatus: "paid",
           bookingStatus,
+
+          paymentInitiationStatus:
+            "verified",
 
           mpesaReceipt:
             payment.receiptNumber,
@@ -1390,12 +1654,20 @@ async function reconcilePayment(
         }
       );
 
+      // Update aircraft reservations.
+
       for (
         let i = 0;
         i < reservationRefs.length;
         i++
       ) {
-        if (reservations[i].exists) {
+        if (
+          reservations[i].exists &&
+          reservations[i].data().reference ===
+            reference &&
+          reservations[i].data().helicopterId ===
+            current.helicopterIds[i]
+        ) {
           transaction.update(
             reservationRefs[i],
             {
@@ -1431,7 +1703,7 @@ async function reconcilePayment(
 }
 
 // ========================================
-// PAYMENT STATUS ENDPOINT
+// CUSTOMER PAYMENT STATUS ENDPOINT
 // ========================================
 
 app.post(
@@ -1464,20 +1736,177 @@ app.post(
 );
 
 // ========================================
-// PAYMENT WEBHOOK
+// SECURE ZETUPAY WEBHOOK
 // ========================================
-
-// Remains disabled until signed webhook
-// verification and reconciliation are added.
 
 app.post(
   "/api/payment/webhook",
-  (req, res) => {
-    return res.status(503).json({
-      success: false,
-      message:
-        "Webhook integration is not enabled."
-    });
+  async (req, res) => {
+    let webhook = null;
+
+    try {
+      if (!process.env.ZETUPAY_SECRET_KEY) {
+        throw appError(
+          "Webhook service unavailable.",
+          503
+        );
+      }
+
+      const signature = req.get(
+        "x-zetupay-signature"
+      );
+
+      // Authenticate the original raw body.
+
+      webhook = parseWebhook(
+        req.rawBody,
+        signature
+      );
+
+      if (webhook.ignored) {
+        return res.status(200).json({
+          success: true,
+          ignored: true
+        });
+      }
+
+      const reference = validateReference(
+        webhook.reference
+      );
+
+      const db = getDb();
+
+      const bookingSnapshot = await db
+        .collection("bookings")
+        .doc(reference)
+        .get();
+
+      if (!bookingSnapshot.exists) {
+        // Keep a review record without
+        // storing the full webhook payload.
+
+        await db
+          .collection("payment_reviews")
+          .doc(
+            getWebhookId(
+              webhook.waveTransactionId
+            )
+          )
+          .set({
+            reference,
+
+            waveTransactionId:
+              webhook.waveTransactionId,
+
+            receiptNumber:
+              webhook.receiptNumber,
+
+            amount:
+              webhook.amount,
+
+            status:
+              "booking_not_found",
+
+            updatedAt:
+              FieldValue.serverTimestamp()
+          }, { merge: true });
+
+        return res.status(503).json({
+          success: false,
+          message:
+            "Payment requires reconciliation."
+        });
+      }
+
+      // Webhook is authenticated.
+      // Customer access token is not required.
+
+      const result = await reconcilePayment(
+        reference,
+        null,
+        webhook
+      );
+
+      if (
+        result.paymentStatus !== "paid"
+      ) {
+        throw appError(
+          "Payment verification pending.",
+          503
+        );
+      }
+
+      // Respond only after Firestore commits.
+
+      return res.status(200).json({
+        success: true,
+        received: true
+      });
+
+    } catch (error) {
+      console.error(
+        "Webhook processing failed:",
+        error.status || error.code || "internal"
+      );
+
+      if (
+        webhook &&
+        !webhook.ignored &&
+        webhook.waveTransactionId
+      ) {
+        try {
+          await getDb()
+            .collection("payment_reviews")
+            .doc(
+              getWebhookId(
+                webhook.waveTransactionId
+              )
+            )
+            .set({
+              reference:
+                webhook.reference,
+
+              waveTransactionId:
+                webhook.waveTransactionId,
+
+              receiptNumber:
+                webhook.receiptNumber,
+
+              amount:
+                webhook.amount,
+
+              status:
+                "reconciliation_required",
+
+              updatedAt:
+                FieldValue.serverTimestamp()
+            }, { merge: true });
+
+        } catch {
+          console.error(
+            "Unable to save payment review."
+          );
+        }
+      }
+
+      const status =
+        error.status === 401
+          ? 401
+          : error.status === 400
+            ? 400
+            : 503;
+
+      return res.status(status).json({
+        success: false,
+
+        message:
+          status === 401
+            ? "Invalid webhook signature."
+            : status === 400
+              ? "Invalid webhook request."
+              : "Payment reconciliation pending."
+      });
+    }
   }
 );
 
@@ -1496,7 +1925,7 @@ app.use(
 // ========================================
 
 app.use("/api", (req, res) => {
-  res.status(404).json({
+  return res.status(404).json({
     success: false,
     message: "Endpoint not found."
   });
