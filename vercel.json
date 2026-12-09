@@ -26,7 +26,7 @@
     },
     {
       "src": "/booking.js",
-      "dest": "/public/booking.js"
+      "dest": "/public/public/booking.js"
     },
     {
       "src": "/images/(.*)",
