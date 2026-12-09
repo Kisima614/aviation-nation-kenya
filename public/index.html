@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1726">
+
+<title>Aviation Nation Kenya | Helicopter Flights & Private Charters</title>
+
+<meta name="description" content="Explore helicopter flight packages, private charters and customized destinations across Kenya with Aviation Nation Kenya.">
+
+<style>
+:root {
+  --navy: #0b1726;
+  --blue: #132b42;
+  --gold: #d5ad60;
+  --light: #f4f6f9;
+  --white: #ffffff;
+  --muted: #687587;
+}
+
+* {
+  box-sizing: border-box;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--light);
+  color: var(--navy);
+}
+
+header {
+  background: var(--navy);
+  color: white;
+  padding: 20px 6%;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.logo {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.logo span {
+  display: block;
+  color: var(--gold);
+  font-size: 15px;
+  letter-spacing: 7px;
+  margin-top: 5px;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+nav a {
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 16px 24px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--gold);
+  color: var(--navy);
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  font-size: 16px;
+  text-align: center;
+}
+
+.btn:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.hero {
+  min-height: 620px;
+  background:
+    linear-gradient(90deg,rgba(7,19,33,.94),rgba(7,19,33,.35)),
+    url("/images/helicopter.jpg") center/cover;
+  color: white;
+  display: flex;
+  align-items: center;
+  padding: 70px 7%;
+}
+
+.hero-content {
+  max-width: 720px;
+}
+
+.eyebrow {
+  color: var(--gold);
+  letter-spacing: 4px;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+.hero h1 {
+  font-size: clamp(42px,7vw,76px);
+  line-height: 1.05;
+  margin: 25px 0;
+}
+
+.hero p {
+  font-size: 19px;
+  line-height: 1.8;
+  color: #e1e8f0;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin: 30px 0;
+}
+
+.outline {
+  background: transparent;
+  border: 1px solid #ffffff80;
+  color: white;
+}
+
+.hero strong {
+  color: var(--gold);
+  font-size: 25px;
+}
+
+.features {
+  background: var(--blue);
+  color: var(--gold);
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  text-align: center;
+  padding: 28px 5%;
+  gap: 25px;
+  font-weight: bold;
+}
+
+section {
+  padding: 65px 6%;
+  scroll-margin-top: 140px;
+}
+
+.section-title {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.section-title h2 {
+  font-size: 34px;
+  margin-bottom: 12px;
+}
+
+.section-title p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.packages {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 22px;
+  max-width: 1150px;
+  margin: auto;
+}
+
+.package {
+  background: white;
+  border: 1px solid #e0e5ec;
+  border-radius: 15px;
+  padding: 30px;
+  text-align: center;
+}
+
+.package h3 {
+  font-size: 25px;
+}
+
+.price {
+  color: var(--navy);
+  font-size: 32px;
+  font-weight: 900;
+}
+
+.package p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.package .btn {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.private-section {
+  background: var(--navy);
+  color: white;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 40px;
+}
+
+.private-section img {
+  width: 100%;
+  border-radius: 15px;
+  max-height: 430px;
+  object-fit: cover;
+}
+
+.private-section h2 {
+  font-size: 38px;
+}
+
+.private-section p {
+  color: #cbd5e1;
+  line-height: 1.8;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 15px;
+}
+
+.gallery img {
+  width: 100%;
+  height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.booking-container {
+  max-width: 850px;
+  margin: auto;
+  background: white;
+  border: 1px solid #e1e5eb;
+  border-radius: 18px;
+  padding: 30px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+
+label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 9px;
+  font-size: 14px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #d6dce5;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: var(--navy);
+  font-size: 16px;
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--gold);
+}
+
+.form-heading {
+  border-bottom: 1px solid #e4e8ef;
+  padding-bottom: 12px;
+  margin: 30px 0 20px;
+}
+
+.passenger {
+  background: #f4f6f9;
+  padding: 18px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+
+.total {
+  background: var(--navy);
+  color: white;
+  padding: 25px;
+  border-radius: 12px;
+  margin: 25px 0;
+}
+
+.total strong {
+  display: block;
+  color: var(--gold);
+  font-size: 38px;
+  margin-top: 12px;
+}
+
+.total small {
+  display: block;
+  color: #cbd5e1;
+  margin-top: 10px;
+}
+
+.mpesa {
+  border: 1px solid #c7dfcb;
+  background: #eff8f0;
+  color: #138342;
+  font-size: 25px;
+  font-weight: 900;
+  padding: 24px;
+  border-radius: 10px;
+  margin: 20px 0;
+}
+
+.terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.6;
+  margin: 25px 0;
+}
+
+.terms input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.terms label {
+  font-weight: normal;
+}
+
+.submit {
+  width: 100%;
+  padding: 20px;
+}
+
+.message {
+  padding: 18px;
+  margin-top: 20px;
+  background: #edf2f7;
+  border: 1px solid #d5dce5;
+  border-radius: 8px;
+  line-height: 1.6;
+}
+
+.message:empty {
+  display: none;
+}
+
+.notice {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+footer {
+  background: var(--navy);
+  color: white;
+  padding: 45px 6%;
+  text-align: center;
+  line-height: 1.8;
+}
+
+footer a {
+  color: var(--gold);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+@media(max-width: 700px) {
+  header {
+    padding: 16px 5%;
+  }
+
+  nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  nav .btn {
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .hero {
+    min-height: 570px;
+    padding: 55px 6%;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+  }
+
+  .features {
+    grid-template-columns: repeat(2,1fr);
+  }
+
+  .packages,
+  .private-section,
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery {
+    grid-template-columns: repeat(2,1fr);
+  }
+
+  .gallery img {
+    height: 170px;
+  }
+
+  section {
+    padding: 45px 5%;
+  }
+
+  .booking-container {
+    padding: 20px;
+  }
+
+  .total strong {
+    font-size: 32px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">
+    ✈ AVIATION NATION
+    <span>KENYA</span>
+  </div>
+
+  <nav>
+    <a href="#home">Home</a>
+    <a href="#flights">Flights</a>
+    <a href="#gallery">Gallery</a>
+    <a class="btn" href="#booking">Book Flight</a>
+  </nav>
+</header>
+
+<div class="hero" id="home">
+  <div class="hero-content">
+    <div class="eyebrow">
+      DISCOVER KENYA FROM ABOVE
+    </div>
+
+    <h1>Your Journey.<br>Your Destination.</h1>
+
+    <p>
+      Experience Kenya from a different perspective
+      with scenic helicopter flights, private charters
+      and customized destinations.
+    </p>
+
+    <div class="hero-actions">
+      <a href="#booking" class="btn">
+        Book Your Flight
+      </a>
+
+      <a href="#gallery" class="btn outline">
+        Explore Helicopters
+      </a>
+    </div>
+
+    <p>
+      Flights from <strong>KSh 10,500</strong> per seat
+    </p>
+  </div>
+</div>
+
+<div class="features">
+  <div>Individual Seats</div>
+  <div>Flexible Routes</div>
+  <div>Private Flights</div>
+  <div>M-Pesa Checkout</div>
+</div>
+
+<section id="flights">
+
+  <div class="section-title">
+    <h2>Helicopter Flight Packages</h2>
+    <p>Choose your preferred flight duration.</p>
+  </div>
+
+  <div class="packages">
+
+    <div class="package">
+      <h3>45 Minutes</h3>
+      <div class="price">KSh 10,500</div>
+      <p>Per passenger</p>
+      <p>Short scenic helicopter experience.</p>
+
+      <a href="#booking" class="btn"
+         data-duration="45">
+        Select Flight
+      </a>
+    </div>
+
+    <div class="package">
+      <h3>1 Hour</h3>
+      <div class="price">KSh 15,000</div>
+      <p>Per passenger</p>
+      <p>Extended helicopter flight experience.</p>
+
+      <a href="#booking" class="btn"
+         data-duration="60">
+        Select Flight
+      </a>
+    </div>
+
+    <div class="package">
+      <h3>2 Hours</h3>
+      <div class="price">KSh 25,000</div>
+      <p>Per passenger</p>
+      <p>Explore more customized destinations.</p>
+
+      <a href="#booking" class="btn"
+         data-duration="120">
+        Select Flight
+      </a>
+    </div>
+
+  </div>
+</section>
+
+<section class="private-section">
+
+  <img src="/images/private-helicopter.jpg"
+       alt="Private helicopter"
+       loading="lazy">
+
+  <div>
+    <div class="eyebrow">PRIVATE CHARTERS</div>
+
+    <h2>Fly With Your Family or Group</h2>
+
+    <p>
+      Reserve an entire helicopter for your private
+      flight experience, subject to aircraft capacity
+      and operator approval.
+    </p>
+
+    <h2>KSh 33,000</h2>
+
+    <p>One-hour private flight for up to four passengers.</p>
+
+    <a href="#booking" class="btn" id="privateButton">
+      Request Private Flight
+    </a>
+  </div>
+
+</section>
+
+<section id="gallery">
+
+  <div class="section-title">
+    <h2>Helicopter Gallery</h2>
+    <p>Explore helicopter flight experiences.</p>
+  </div>
+
+  <div class="gallery">
+    <img src="/images/helicopter.jpg"
+         alt="Helicopter" loading="lazy">
+
+    <img src="/images/fleet.jpg"
+         alt="Helicopters" loading="lazy">
+
+    <img src="/images/private-helicopter.jpg"
+         alt="Private helicopter" loading="lazy">
+
+    <img src="/images/helicopter-white.jpg"
+         alt="White helicopter" loading="lazy">
+
+    <img src="/images/interior.jpg"
+         alt="Helicopter cabin" loading="lazy">
+  </div>
+
+</section>
+
+<section id="booking">
+
+  <div class="section-title">
+    <h2>Book Your Helicopter Flight</h2>
+    <p>
+      Enter your preferred schedule, route
+      and passenger information.
+    </p>
+  </div>
+
+  <div class="booking-container">
+
+    <form id="bookingForm">
+
+      <h3 class="form-heading">Flight Details</h3>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label for="bookingType">Booking Type</label>
+
+          <select id="bookingType" name="bookingType">
+            <option value="individual">
+              Individual Seats
+            </option>
+
+            <option value="private">
+              Private Helicopter
+            </option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="duration">Flight Duration</label>
+
+          <select id="duration" name="duration">
+            <option value="45">45 Minutes</option>
+            <option value="60" selected>1 Hour</option>
+            <option value="120">2 Hours</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="seats">Number of Passengers</label>
+
+          <input type="number" id="seats"
+                 name="seats" min="1" max="40"
+                 value="1" required>
+        </div>
+
+        <div class="field">
+          <label for="flightDate">Flight Date</label>
+
+          <input type="date" id="flightDate"
+                 name="flightDate" required>
+        </div>
+
+        <div class="field">
+          <label for="flightTime">
+            Flight Time (EAT)
+          </label>
+
+          <input type="time" id="flightTime"
+                 name="flightTime" required>
+        </div>
+
+      </div>
+
+      <div class="field">
+        <label for="pickup">Pickup Location</label>
+
+        <input type="text" id="pickup" name="pickup"
+               placeholder="Enter your pickup location"
+               maxlength="200" required>
+      </div>
+
+      <div class="field">
+        <label for="destination">Destination</label>
+
+        <input type="text" id="destination"
+               name="destination"
+               placeholder="Enter your destination"
+               maxlength="200" required>
+      </div>
+
+      <div class="field">
+        <label for="dropoff">Drop-off Location</label>
+
+        <input type="text" id="dropoff" name="dropoff"
+               placeholder="Enter your drop-off location"
+               maxlength="200" required>
+      </div>
+
+      <h3 class="form-heading">Customer Details</h3>
+
+      <div class="field">
+        <label for="fullName">Full Name</label>
+
+        <input type="text" id="fullName"
+               name="fullName" autocomplete="name"
+               maxlength="120" required>
+      </div>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label for="phone">Phone Number</label>
+
+          <input type="tel" id="phone" name="phone"
+                 autocomplete="tel"
+                 placeholder="07XXXXXXXX"
+                 maxlength="20" required>
+        </div>
+
+        <div class="field">
+          <label for="email">Email Address</label>
+
+          <input type="email" id="email" name="email"
+                 autocomplete="email"
+                 maxlength="254" required>
+        </div>
+
+      </div>
+
+      <h3 class="form-heading">Passenger Manifest</h3>
+
+      <div id="passengers"></div>
+
+      <div class="field">
+        <label for="instructions">
+          Additional Instructions (Optional)
+        </label>
+
+        <textarea id="instructions"
+                  name="instructions"
+                  maxlength="1000"
+                  placeholder="Additional flight requirements"></textarea>
+      </div>
+
+      <div class="total">
+        Estimated Total
+
+        <strong id="totalAmount">KSh 15,000</strong>
+
+        <small id="helicopterCount">
+          1 helicopter estimated
+        </small>
+      </div>
+
+      <h3>Payment Method</h3>
+
+      <div class="mpesa">M-PESA</div>
+
+      <div class="field">
+        <label for="mpesaPhone">
+          M-Pesa Phone Number
+        </label>
+
+        <input type="tel" id="mpesaPhone"
+               name="mpesaPhone"
+               placeholder="07XXXXXXXX"
+               maxlength="15" required>
+      </div>
+
+      <div class="terms">
+        <input type="checkbox" id="terms" required>
+
+        <label for="terms">
+          I understand that flights are subject to
+          verified aircraft availability, weather
+          conditions, approved landing locations
+          and operator confirmation.
+        </label>
+      </div>
+
+      <button type="submit" class="btn submit"
+              id="submitButton">
+        Continue to Payment
+      </button>
+
+      <div class="message" id="message"
+           role="status" aria-live="polite"></div>
+
+      <p class="notice">
+        Online checkout is being configured.
+        Never share your M-Pesa PIN with anyone.
+        Prices are estimates until verified.
+      </p>
+
+    </form>
+  </div>
+</section>
+
+<footer>
+
+  <h2>AVIATION NATION KENYA</h2>
+
+  <p>Helicopter Flights & Private Charters</p>
+
+  <p>
+    Email:
+    <a href="mailto:avationnationkenya@gmail.com">
+      avationnationkenya@gmail.com
+    </a>
+  </p>
+
+  <p>
+    All flights are subject to operator approval
+    and applicable aviation regulations.
+  </p>
+
+  <p>
+    &copy; <span id="year"></span>
+    Aviation Nation Kenya.
+  </p>
+
+</footer>
+
+<script src="/booking.js" defer></script>
+
+</body>
+</html>
