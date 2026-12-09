@@ -51,21 +51,17 @@ app.use(helmet({
   }
 }));
 
-// Preserve the original webhook request body.
-
 app.use(express.json({
   limit: "100kb",
 
   verify: (req, res, buffer) => {
-    if (
-      req.path === "/api/payment/webhook"
-    ) {
+    if (req.path === "/api/payment/webhook") {
       req.rawBody = Buffer.from(buffer);
     }
   }
 }));
 
-const apiLimiter = rateLimit({
+app.use("/api/", rateLimit({
   windowMs: 60000,
   limit: 100,
   standardHeaders: true,
@@ -73,10 +69,8 @@ const apiLimiter = rateLimit({
 
   skip: (req) =>
     req.originalUrl.split("?")[0] ===
-      "/api/payment/webhook"
-});
-
-app.use("/api/", apiLimiter);
+    "/api/payment/webhook"
+}));
 
 const paymentLimiter = rateLimit({
   windowMs: 60000,
@@ -85,12 +79,17 @@ const paymentLimiter = rateLimit({
   legacyHeaders: false
 });
 
+const bookingLimiter = rateLimit({
+  windowMs: 60000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 const PORT = process.env.PORT || 3000;
 
-const SEATS_PER_HELICOPTER = 4;
 const MAX_PASSENGERS = 40;
 const MAX_PAYMENT = 250000;
-const RESERVATION_MINUTES = 15;
 
 const PRICES = {
   45: 10500,
@@ -130,7 +129,7 @@ function getDb() {
 }
 
 // ========================================
-// HELPER FUNCTIONS
+// ERROR HANDLING
 // ========================================
 
 function appError(message, status = 400) {
@@ -155,11 +154,15 @@ function sendError(res, error) {
   return res.status(status).json({
     success: false,
 
-    message: status === 500
-      ? "Unable to complete your request. Please contact support."
+    message: status >= 500
+      ? "Service temporarily unavailable. Please contact support."
       : error.message
   });
 }
+
+// ========================================
+// HELPER FUNCTIONS
+// ========================================
 
 function cleanText(value, maxLength = 200) {
   return typeof value === "string"
@@ -231,12 +234,10 @@ function authorizeBooking(booking, token) {
     "hex"
   );
 
-  if (
-    !crypto.timingSafeEqual(
-      expected,
-      supplied
-    )
-  ) {
+  if (!crypto.timingSafeEqual(
+    expected,
+    supplied
+  )) {
     throw appError("Access denied.", 403);
   }
 }
@@ -267,9 +268,7 @@ function calculatePrice(
     );
   }
 
-  const helicopters = Math.ceil(
-    seats / SEATS_PER_HELICOPTER
-  );
+  const helicopters = Math.ceil(seats / 4);
 
   const amount =
     bookingType === "private"
@@ -287,7 +286,7 @@ function calculatePrice(
 }
 
 // ========================================
-// FLIGHT DATE AND TIME
+// FLIGHT SCHEDULE
 // ========================================
 
 function getFlightWindow(
@@ -337,113 +336,33 @@ function getFlightWindow(
 }
 
 // ========================================
-// AIRCRAFT AVAILABILITY
+// MANUAL OPERATOR APPROVAL
 // ========================================
 
-function routeApproved(
-  aircraft,
-  pickup,
-  destination,
-  dropoff
-) {
-  if (
-    !Array.isArray(aircraft.approvedRoutes)
-  ) {
-    return false;
-  }
-
-  const normalize = (value) =>
-    String(value || "").trim().toLowerCase();
-
-  return aircraft.approvedRoutes.some(
-    (route) =>
-      route &&
-      normalize(route.pickup) ===
-        normalize(pickup) &&
-      normalize(route.destination) ===
-        normalize(destination) &&
-      normalize(route.dropoff) ===
-        normalize(dropoff)
-  );
-}
-
-function operatingWindowApproved(
-  aircraft,
-  start,
-  end
-) {
-  if (
-    !Array.isArray(aircraft.operatingWindows)
-  ) {
-    return false;
-  }
-
-  return aircraft.operatingWindows.some(
-    (window) =>
-      window &&
-      Number.isFinite(window.start) &&
-      Number.isFinite(window.end) &&
-      window.start <= start &&
-      window.end >= end
-  );
-}
-
-function aircraftApproved(
-  aircraft,
-  booking
-) {
-  return (
-    aircraft.active === true &&
-    aircraft.operatorApproved === true &&
-    aircraft.capacity === SEATS_PER_HELICOPTER &&
-    routeApproved(
-      aircraft,
-      booking.pickup,
-      booking.destination,
-      booking.dropoff
-    ) &&
-    operatingWindowApproved(
-      aircraft,
-      booking.start,
-      booking.end
-    )
-  );
-}
-
-function reservationConflict(
-  reservation,
-  helicopterId,
-  start,
-  end,
-  now
-) {
-  if (
-    reservation.helicopterId !== helicopterId
-  ) {
-    return false;
-  }
-
-  if (
-    reservation.start >= end ||
-    reservation.end <= start
-  ) {
-    return false;
-  }
-
-  if (
-    [
-      "confirmed",
-      "paid",
-      "payment_processing",
-      "requires_review"
-    ].includes(reservation.status)
-  ) {
-    return true;
-  }
+function hasValidApproval(booking) {
+  const approval = booking.operatorApproval;
 
   return (
-    reservation.status === "reserved" &&
-    reservation.expiresAt > now
+    booking.bookingMode === "manual_review" &&
+    booking.bookingStatus ===
+      "approved_for_payment" &&
+    approval &&
+    approval.confirmed === true &&
+    typeof approval.confirmationReference ===
+      "string" &&
+    approval.confirmationReference.trim().length > 0 &&
+    approval.amount === booking.amount &&
+    approval.start === booking.start &&
+    approval.end === booking.end &&
+    approval.pickup === booking.pickup &&
+    approval.destination === booking.destination &&
+    approval.dropoff === booking.dropoff &&
+    approval.seats === booking.seats &&
+    approval.bookingType === booking.bookingType &&
+    approval.helicopters === booking.helicopters &&
+    Number.isFinite(approval.expiresAt) &&
+    approval.expiresAt > Date.now() &&
+    booking.start > Date.now()
   );
 }
 
@@ -452,11 +371,14 @@ function reservationConflict(
 // ========================================
 
 app.get("/api/health", (req, res) => {
+  res.set("Cache-Control", "no-store");
+
   res.json({
     success: true,
     service: "Aviation Nation Kenya",
     server: "Express",
     status: "running",
+    bookingMode: "manual_review",
 
     bookingsEnabled:
       process.env.BOOKINGS_ENABLED === "true",
@@ -541,7 +463,9 @@ app.post("/api/quote", (req, res) => {
       ...quote,
 
       onlinePaymentEligible:
-        quote.amount <= MAX_PAYMENT
+        quote.amount <= MAX_PAYMENT,
+
+      requiresOperatorApproval: true
     });
 
   } catch (error) {
@@ -550,11 +474,12 @@ app.post("/api/quote", (req, res) => {
 });
 
 // ========================================
-// CREATE BOOKING
+// CREATE BOOKING REQUEST
 // ========================================
 
 app.post(
   "/api/booking/create",
+  bookingLimiter,
   async (req, res) => {
     try {
       if (
@@ -576,7 +501,7 @@ app.post(
 
       if (quote.amount > MAX_PAYMENT) {
         throw appError(
-          "Booking exceeds the online payment limit."
+          "Booking exceeds the online payment limit. Please contact us."
         );
       }
 
@@ -588,9 +513,7 @@ app.post(
         body.email, 254
       ).toLowerCase();
 
-      const phone = normalizePhone(
-        body.phone
-      );
+      const phone = normalizePhone(body.phone);
 
       const mpesaPhone = normalizePhone(
         body.mpesaPhone
@@ -602,9 +525,7 @@ app.post(
         body.destination
       );
 
-      const dropoff = cleanText(
-        body.dropoff
-      );
+      const dropoff = cleanText(body.dropoff);
 
       const flightDate = cleanText(
         body.flightDate, 10
@@ -675,184 +596,72 @@ app.post(
         .randomBytes(32)
         .toString("hex");
 
-      const bookingRef = db
+      await db
         .collection("bookings")
-        .doc(reference);
+        .doc(reference)
+        .create({
+          reference,
 
-      const lockRef = db
-        .collection("_system")
-        .doc("availability_lock");
+          accessTokenHash:
+            tokenHash(accessToken),
 
-      const result = await db.runTransaction(
-        async (transaction) => {
-          const now = Date.now();
+          fullName,
+          email,
+          phone,
+          mpesaPhone,
+          passengers,
 
-          if (start <= now) {
-            throw appError(
-              "The flight time has passed."
-            );
-          }
+          pickup,
+          destination,
+          dropoff,
 
-          const expiresAt = Math.min(
-            now + RESERVATION_MINUTES * 60000,
-            start
-          );
+          flightDate,
+          flightTime,
+          instructions,
 
-          await transaction.get(lockRef);
+          ...quote,
 
-          const aircraftSnapshot =
-            await transaction.get(
-              db.collection("helicopters")
-                .where("active", "==", true)
-            );
+          start,
+          end,
 
-          const reservationSnapshot =
-            await transaction.get(
-              db.collection("reservations")
-                .where("end", ">", start)
-            );
+          bookingMode: "manual_review",
 
-          const reservations =
-            reservationSnapshot.docs.map(
-              (doc) => doc.data()
-            );
+          bookingStatus:
+            "pending_operator_approval",
 
-          const available =
-            aircraftSnapshot.docs
-              .map((doc) => ({
-                ...doc.data(),
-                id: doc.id
-              }))
-              .filter((aircraft) =>
-                aircraftApproved(
-                  aircraft,
-                  {
-                    pickup,
-                    destination,
-                    dropoff,
-                    start,
-                    end
-                  }
-                ) &&
-                !reservations.some(
-                  (reservation) =>
-                    reservationConflict(
-                      reservation,
-                      aircraft.id,
-                      start,
-                      end,
-                      now
-                    )
-                )
-              );
+          paymentStatus: "unpaid",
 
-          if (
-            available.length < quote.helicopters
-          ) {
-            throw appError(
-              "No sufficient approved aircraft are available for this route and schedule.",
-              409
-            );
-          }
+          operatorApproval: {
+            confirmed: false
+          },
 
-          const helicopterIds = available
-            .slice(0, quote.helicopters)
-            .map((aircraft) => aircraft.id);
+          helicopterIds: [],
 
-          transaction.create(bookingRef, {
-            reference,
+          createdAt:
+            FieldValue.serverTimestamp(),
 
-            accessTokenHash:
-              tokenHash(accessToken),
-
-            fullName,
-            email,
-            phone,
-            mpesaPhone,
-            passengers,
-
-            pickup,
-            destination,
-            dropoff,
-
-            flightDate,
-            flightTime,
-            instructions,
-
-            ...quote,
-            helicopterIds,
-
-            start,
-            end,
-            expiresAt,
-
-            bookingStatus:
-              "availability_approved",
-
-            paymentStatus: "unpaid",
-
-            createdAt:
-              FieldValue.serverTimestamp(),
-
-            updatedAt:
-              FieldValue.serverTimestamp()
-          });
-
-          for (
-            const helicopterId of helicopterIds
-          ) {
-            const reservationRef = db
-              .collection("reservations")
-              .doc(
-                reference + "_" + helicopterId
-              );
-
-            transaction.create(
-              reservationRef,
-              {
-                reference,
-                helicopterId,
-                start,
-                end,
-                expiresAt,
-
-                status: "reserved",
-
-                createdAt:
-                  FieldValue.serverTimestamp()
-              }
-            );
-          }
-
-          transaction.set(
-            lockRef,
-            {
-              updatedAt:
-                FieldValue.serverTimestamp()
-            },
-            { merge: true }
-          );
-
-          return {
-            reference,
-            accessToken,
-            amount: quote.amount,
-            currency: "KES",
-            expiresAt,
-
-            bookingStatus:
-              "availability_approved",
-
-            paymentStatus: "unpaid"
-          };
-        }
-      );
+          updatedAt:
+            FieldValue.serverTimestamp()
+        });
 
       res.set("Cache-Control", "no-store");
 
       return res.status(201).json({
         success: true,
-        ...result
+        reference,
+        accessToken,
+        amount: quote.amount,
+        currency: "KES",
+
+        bookingStatus:
+          "pending_operator_approval",
+
+        paymentStatus: "unpaid",
+
+        paymentAllowed: false,
+
+        message:
+          "Booking request received. Awaiting operator approval. No payment has been requested."
       });
 
     } catch (error) {
@@ -862,7 +671,70 @@ app.post(
 );
 
 // ========================================
-// INITIATE MPESA STK PUSH
+// CHECK BOOKING STATUS
+// ========================================
+
+app.post(
+  "/api/booking/status",
+  paymentLimiter,
+  async (req, res) => {
+    try {
+      const body = req.body || {};
+
+      const reference = validateReference(
+        body.reference
+      );
+
+      const snapshot = await getDb()
+        .collection("bookings")
+        .doc(reference)
+        .get();
+
+      if (!snapshot.exists) {
+        throw appError(
+          "Booking not found.",
+          404
+        );
+      }
+
+      const booking = snapshot.data();
+
+      authorizeBooking(
+        booking,
+        body.accessToken
+      );
+
+      const paymentAllowed =
+        process.env.BOOKINGS_ENABLED === "true" &&
+        process.env.PAYMENTS_ENABLED === "true" &&
+        booking.paymentStatus === "unpaid" &&
+        hasValidApproval(booking);
+
+      res.set("Cache-Control", "no-store");
+
+      return res.json({
+        success: true,
+        reference,
+        amount: booking.amount,
+        currency: booking.currency,
+
+        bookingStatus:
+          booking.bookingStatus,
+
+        paymentStatus:
+          booking.paymentStatus,
+
+        paymentAllowed
+      });
+
+    } catch (error) {
+      return sendError(res, error);
+    }
+  }
+);
+
+// ========================================
+// INITIATE MPESA PAYMENT
 // ========================================
 
 app.post(
@@ -902,14 +774,8 @@ app.post(
         .collection("bookings")
         .doc(reference);
 
-      const lockRef = db
-        .collection("_system")
-        .doc("availability_lock");
-
       const booking = await db.runTransaction(
         async (transaction) => {
-          await transaction.get(lockRef);
-
           const snapshot =
             await transaction.get(bookingRef);
 
@@ -927,23 +793,16 @@ app.post(
             body.accessToken
           );
 
-          if (
-            data.paymentStatus !== "unpaid" ||
-            data.bookingStatus !==
-              "availability_approved"
-          ) {
+          if (data.paymentStatus !== "unpaid") {
             throw appError(
-              "Payment already requested or booking unavailable.",
+              "Payment already requested. Check payment status.",
               409
             );
           }
 
-          if (
-            data.expiresAt <= Date.now() ||
-            data.start <= Date.now()
-          ) {
+          if (!hasValidApproval(data)) {
             throw appError(
-              "Your reservation has expired.",
+              "Your flight is awaiting valid operator approval.",
               409
             );
           }
@@ -958,88 +817,12 @@ app.post(
             data.amount !== quote.amount ||
             data.amount > MAX_PAYMENT ||
             data.currency !== "KES" ||
-            !normalizePhone(data.mpesaPhone) ||
-            !Array.isArray(data.helicopterIds) ||
-            data.helicopterIds.length !==
-              quote.helicopters ||
-            new Set(data.helicopterIds).size !==
-              quote.helicopters
+            !normalizePhone(data.mpesaPhone)
           ) {
             throw appError(
               "Booking requires verification.",
               409
             );
-          }
-
-          const reservationRefs =
-            data.helicopterIds.map(
-              (helicopterId) =>
-                db.collection("reservations")
-                  .doc(
-                    reference + "_" + helicopterId
-                  )
-            );
-
-          const aircraftRefs =
-            data.helicopterIds.map(
-              (helicopterId) =>
-                db.collection("helicopters")
-                  .doc(helicopterId)
-            );
-
-          const reservations = await Promise.all(
-            reservationRefs.map(
-              (ref) => transaction.get(ref)
-            )
-          );
-
-          const aircraft = await Promise.all(
-            aircraftRefs.map(
-              (ref) => transaction.get(ref)
-            )
-          );
-
-          for (
-            let i = 0;
-            i < reservations.length;
-            i++
-          ) {
-            const reservation =
-              reservations[i];
-
-            const helicopter = aircraft[i];
-
-            if (
-              !reservation.exists ||
-              !helicopter.exists
-            ) {
-              throw appError(
-                "Aircraft reservation unavailable.",
-                409
-              );
-            }
-
-            const reserved =
-              reservation.data();
-
-            if (
-              reserved.reference !== reference ||
-              reserved.helicopterId !==
-                data.helicopterIds[i] ||
-              reserved.start !== data.start ||
-              reserved.end !== data.end ||
-              reserved.status !== "reserved" ||
-              reserved.expiresAt <= Date.now() ||
-              !aircraftApproved(
-                helicopter.data(),
-                data
-              )
-            ) {
-              throw appError(
-                "Aircraft availability has changed.",
-                409
-              );
-            }
           }
 
           transaction.update(
@@ -1056,29 +839,6 @@ app.post(
               updatedAt:
                 FieldValue.serverTimestamp()
             }
-          );
-
-          for (
-            const reservationRef of reservationRefs
-          ) {
-            transaction.update(
-              reservationRef,
-              {
-                status: "payment_processing",
-
-                updatedAt:
-                  FieldValue.serverTimestamp()
-              }
-            );
-          }
-
-          transaction.set(
-            lockRef,
-            {
-              updatedAt:
-                FieldValue.serverTimestamp()
-            },
-            { merge: true }
           );
 
           return data;
@@ -1106,9 +866,7 @@ app.post(
 
           const current = snapshot.data();
 
-          if (
-            current.paymentStatus === "paid"
-          ) {
+          if (current.paymentStatus === "paid") {
             return;
           }
 
@@ -1151,6 +909,7 @@ app.post(
         reference,
         amount: booking.amount,
         currency: "KES",
+
         paymentStatus: "processing",
 
         message:
@@ -1160,14 +919,10 @@ app.post(
     } catch (error) {
       if (paymentClaimed && bookingRef) {
         try {
-          const db = getDb();
-
-          await db.runTransaction(
+          await getDb().runTransaction(
             async (transaction) => {
               const snapshot =
-                await transaction.get(
-                  bookingRef
-                );
+                await transaction.get(bookingRef);
 
               if (
                 snapshot.exists &&
@@ -1211,7 +966,7 @@ app.post(
 );
 
 // ========================================
-// VALIDATE WEBHOOK AGAINST BOOKING
+// VALIDATE PAYMENT WEBHOOK
 // ========================================
 
 function authorizeWebhookBooking(
@@ -1237,14 +992,14 @@ function authorizeWebhookBooking(
     !booking.waveTransactionId
   ) {
     throw appError(
-      "Payment identifiers are not yet available.",
+      "Payment identifiers unavailable.",
       503
     );
   }
 
   if (
     webhook.waveTransactionId !==
-      booking.waveTransactionId
+    booking.waveTransactionId
   ) {
     throw appError(
       "Transaction identifier mismatch.",
@@ -1254,7 +1009,7 @@ function authorizeWebhookBooking(
 }
 
 // ========================================
-// VERIFY AND RECONCILE PAYMENT
+// VERIFY PAYMENT WITH ZETUPAY
 // ========================================
 
 async function reconcilePayment(
@@ -1326,12 +1081,12 @@ async function reconcilePayment(
           : booking.paymentStatus,
 
       bookingStatus:
-        booking.bookingStatus
+        booking.bookingStatus,
+
+      amount: booking.amount,
+      currency: "KES"
     };
   }
-
-  // Independently query the payment provider.
-  // A webhook alone cannot confirm payment.
 
   const payment = await verifyPayment({
     paymentKey:
@@ -1352,7 +1107,7 @@ async function reconcilePayment(
   if (!payment.verified) {
     if (authenticatedWebhook) {
       throw appError(
-        "Payment verification is pending.",
+        "Payment verification pending.",
         503
       );
     }
@@ -1360,9 +1115,7 @@ async function reconcilePayment(
     return {
       reference,
       paymentStatus: "processing",
-
-      bookingStatus:
-        booking.bookingStatus,
+      bookingStatus: booking.bookingStatus,
 
       message:
         "Payment has not yet been verified."
@@ -1380,10 +1133,6 @@ async function reconcilePayment(
     );
   }
 
-  const lockRef = db
-    .collection("_system")
-    .doc("availability_lock");
-
   const receiptId = crypto
     .createHash("sha256")
     .update(payment.receiptNumber)
@@ -1393,18 +1142,16 @@ async function reconcilePayment(
     .collection("payments")
     .doc(receiptId);
 
-  const webhookId = getWebhookId(
-    payment.waveTransactionId
-  );
-
   const transactionRef = db
     .collection("payment_transactions")
-    .doc(webhookId);
+    .doc(
+      getWebhookId(
+        payment.waveTransactionId
+      )
+    );
 
   return db.runTransaction(
     async (transaction) => {
-      await transaction.get(lockRef);
-
       const currentSnapshot =
         await transaction.get(bookingRef);
 
@@ -1430,12 +1177,10 @@ async function reconcilePayment(
         );
       }
 
-      if (
-        current.paymentStatus === "paid"
-      ) {
+      if (current.paymentStatus === "paid") {
         if (
           current.mpesaReceipt !==
-            payment.receiptNumber
+          payment.receiptNumber
         ) {
           throw appError(
             "Receipt requires review.",
@@ -1446,8 +1191,7 @@ async function reconcilePayment(
         return {
           reference,
           paymentStatus: "paid",
-          bookingStatus:
-            current.bookingStatus,
+          bookingStatus: current.bookingStatus,
           amount: current.amount,
           currency: "KES"
         };
@@ -1504,79 +1248,13 @@ async function reconcilePayment(
         );
       }
 
-      if (
-        !Array.isArray(current.helicopterIds)
-      ) {
-        throw appError(
-          "Aircraft records require review.",
-          409
-        );
-      }
-
-      const reservationRefs =
-        current.helicopterIds.map(
-          (helicopterId) =>
-            db.collection("reservations")
-              .doc(
-                reference + "_" + helicopterId
-              )
-        );
-
-      const aircraftRefs =
-        current.helicopterIds.map(
-          (helicopterId) =>
-            db.collection("helicopters")
-              .doc(helicopterId)
-        );
-
-      const reservations = await Promise.all(
-        reservationRefs.map(
-          (ref) => transaction.get(ref)
-        )
-      );
-
-      const aircraft = await Promise.all(
-        aircraftRefs.map(
-          (ref) => transaction.get(ref)
-        )
-      );
-
       const canConfirm =
-        current.start > Date.now() &&
         current.paymentStatus === "processing" &&
-        current.helicopterIds.length > 0 &&
-        current.helicopterIds.length ===
-          Math.ceil(
-            current.seats /
-            SEATS_PER_HELICOPTER
-          ) &&
-        new Set(current.helicopterIds).size ===
-          current.helicopterIds.length &&
-        reservations.every(
-          (reservation, index) =>
-            reservation.exists &&
-            reservation.data().reference ===
-              reference &&
-            reservation.data().helicopterId ===
-              current.helicopterIds[index] &&
-            reservation.data().start ===
-              current.start &&
-            reservation.data().end ===
-              current.end &&
-            reservation.data().status ===
-              "payment_processing" &&
-            aircraft[index].exists &&
-            aircraftApproved(
-              aircraft[index].data(),
-              current
-            )
-        );
+        hasValidApproval(current);
 
       const bookingStatus = canConfirm
         ? "paid_pending_operator_confirmation"
         : "paid_requires_review";
-
-      // Record verified payment.
 
       transaction.set(
         paymentRef,
@@ -1601,8 +1279,6 @@ async function reconcilePayment(
         },
         { merge: true }
       );
-
-      // Prevent duplicate transaction processing.
 
       transaction.set(
         transactionRef,
@@ -1632,8 +1308,6 @@ async function reconcilePayment(
         { merge: true }
       );
 
-      // Update booking payment status.
-
       transaction.update(
         bookingRef,
         {
@@ -1654,43 +1328,6 @@ async function reconcilePayment(
         }
       );
 
-      // Update aircraft reservations.
-
-      for (
-        let i = 0;
-        i < reservationRefs.length;
-        i++
-      ) {
-        if (
-          reservations[i].exists &&
-          reservations[i].data().reference ===
-            reference &&
-          reservations[i].data().helicopterId ===
-            current.helicopterIds[i]
-        ) {
-          transaction.update(
-            reservationRefs[i],
-            {
-              status: canConfirm
-                ? "paid"
-                : "requires_review",
-
-              updatedAt:
-                FieldValue.serverTimestamp()
-            }
-          );
-        }
-      }
-
-      transaction.set(
-        lockRef,
-        {
-          updatedAt:
-            FieldValue.serverTimestamp()
-        },
-        { merge: true }
-      );
-
       return {
         reference,
         paymentStatus: "paid",
@@ -1703,7 +1340,7 @@ async function reconcilePayment(
 }
 
 // ========================================
-// CUSTOMER PAYMENT STATUS ENDPOINT
+// CUSTOMER PAYMENT STATUS
 // ========================================
 
 app.post(
@@ -1756,8 +1393,6 @@ app.post(
         "x-zetupay-signature"
       );
 
-      // Authenticate the original raw body.
-
       webhook = parseWebhook(
         req.rawBody,
         signature
@@ -1774,69 +1409,18 @@ app.post(
         webhook.reference
       );
 
-      const db = getDb();
-
-      const bookingSnapshot = await db
-        .collection("bookings")
-        .doc(reference)
-        .get();
-
-      if (!bookingSnapshot.exists) {
-        // Keep a review record without
-        // storing the full webhook payload.
-
-        await db
-          .collection("payment_reviews")
-          .doc(
-            getWebhookId(
-              webhook.waveTransactionId
-            )
-          )
-          .set({
-            reference,
-
-            waveTransactionId:
-              webhook.waveTransactionId,
-
-            receiptNumber:
-              webhook.receiptNumber,
-
-            amount:
-              webhook.amount,
-
-            status:
-              "booking_not_found",
-
-            updatedAt:
-              FieldValue.serverTimestamp()
-          }, { merge: true });
-
-        return res.status(503).json({
-          success: false,
-          message:
-            "Payment requires reconciliation."
-        });
-      }
-
-      // Webhook is authenticated.
-      // Customer access token is not required.
-
       const result = await reconcilePayment(
         reference,
         null,
         webhook
       );
 
-      if (
-        result.paymentStatus !== "paid"
-      ) {
+      if (result.paymentStatus !== "paid") {
         throw appError(
           "Payment verification pending.",
           503
         );
       }
-
-      // Respond only after Firestore commits.
 
       return res.status(200).json({
         success: true,
@@ -1920,6 +1504,19 @@ app.use(
   )
 );
 
+// Support existing nested booking.js location.
+
+app.get("/booking.js", (req, res) => {
+  res.sendFile(
+    path.join(
+      __dirname,
+      "public",
+      "public",
+      "booking.js"
+    )
+  );
+});
+
 // ========================================
 // UNKNOWN API ROUTES
 // ========================================
@@ -1954,9 +1551,5 @@ if (require.main === module) {
     );
   });
 }
-
-// ========================================
-// EXPORT FOR VERCEL
-// ========================================
 
 module.exports = app;
