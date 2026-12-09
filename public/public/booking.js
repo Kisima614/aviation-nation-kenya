@@ -13,9 +13,14 @@ const PRIVATE_PRICES = {
   120: 55000
 };
 
+const BUSINESS_EMAIL =
+  "avationnationkenya@gmail.com";
+
 const MAX_PASSENGERS = 40;
 const MAX_PAYMENT = 250000;
-const STORAGE_KEY = "ank_instant_booking";
+
+const TERMS_VERSION = "payment-first-v1";
+const STORAGE_KEY = "ank_payment_first";
 
 const form = document.getElementById("bookingForm");
 const bookingType = document.getElementById("bookingType");
@@ -39,17 +44,18 @@ let polling = false;
 // ========================================
 
 function money(amount) {
-  return "KSh " + Number(amount).toLocaleString("en-KE");
+  return "KSh " +
+    Number(amount).toLocaleString("en-KE");
 }
 
 // ========================================
-// CUSTOMER MESSAGES
+// DISPLAY MESSAGES
 // ========================================
 
 function showMessage(text, type = "info") {
   message.hidden = false;
   message.style.display = "block";
-  message.style.padding = "15px";
+  message.style.padding = "16px";
   message.style.marginTop = "15px";
   message.style.borderRadius = "8px";
   message.style.whiteSpace = "pre-line";
@@ -66,6 +72,59 @@ function showMessage(text, type = "info") {
   message.style.background = color[0];
   message.style.color = color[1];
   message.textContent = text;
+}
+
+// ========================================
+// BOOKING AND REFUND CONDITIONS
+// ========================================
+
+const termsCheckbox =
+  form.querySelector('input[name="terms"]') ||
+  form.querySelector('input[type="checkbox"]');
+
+let termsNotice = null;
+
+if (termsCheckbox) {
+  termsCheckbox.required = true;
+  termsCheckbox.checked = false;
+
+  termsNotice = document.createElement("div");
+
+  termsNotice.style.padding = "15px";
+  termsNotice.style.margin = "15px 0";
+  termsNotice.style.borderRadius = "8px";
+  termsNotice.style.background = "#fff7df";
+  termsNotice.style.color = "#664b12";
+  termsNotice.style.lineHeight = "1.6";
+
+  termsNotice.textContent =
+    "IMPORTANT BOOKING CONDITIONS: " +
+    "Payment does not confirm flight availability. " +
+    "After payment, contact " + BUSINESS_EMAIL +
+    " with your booking reference to confirm your flight. " +
+    "A full refund will be provided if your requested " +
+    "flight cannot be fulfilled. By ticking the checkbox, " +
+    "you agree to these conditions.";
+
+  const termsLabel =
+    termsCheckbox.closest("label");
+
+  const anchor =
+    termsLabel || termsCheckbox;
+
+  anchor.parentNode.insertBefore(
+    termsNotice,
+    anchor
+  );
+
+} else {
+  submitButton.disabled = true;
+
+  showMessage(
+    "Booking conditions are unavailable. " +
+    "Payment cannot proceed.",
+    "error"
+  );
 }
 
 // ========================================
@@ -89,9 +148,10 @@ function calculatePrice() {
 
   const helicopters = Math.ceil(count / 4);
 
-  const amount = type === "private"
-    ? PRIVATE_PRICES[minutes] * helicopters
-    : PRICES[minutes] * count;
+  const amount =
+    type === "private"
+      ? PRIVATE_PRICES[minutes] * helicopters
+      : PRICES[minutes] * count;
 
   return {
     duration: minutes,
@@ -112,14 +172,20 @@ function updatePrice() {
     return;
   }
 
-  totalAmount.textContent = money(quote.amount);
-  helicopterCount.textContent = quote.helicopters;
+  totalAmount.textContent =
+    money(quote.amount);
+
+  helicopterCount.textContent =
+    quote.helicopters;
 
   if (!pendingBooking && !busy) {
     submitButton.textContent =
-      "Pay & Book Flight — " + money(quote.amount);
+      "Pay & Submit Booking — " +
+      money(quote.amount);
 
     submitButton.disabled =
+      !termsCheckbox ||
+      !termsNotice ||
       quote.amount > MAX_PAYMENT;
   }
 }
@@ -148,22 +214,27 @@ function updatePassengers() {
   }
 
   for (let i = 0; i < count; i++) {
-    const wrapper = document.createElement("div");
+    const wrapper =
+      document.createElement("div");
 
     wrapper.style.marginBottom = "12px";
 
-    const label = document.createElement("label");
+    const label =
+      document.createElement("label");
 
     label.textContent =
       "Passenger " + (i + 1) + " Full Name";
 
     label.htmlFor = "passenger_" + i;
 
-    const input = document.createElement("input");
+    const input =
+      document.createElement("input");
 
     input.type = "text";
     input.id = "passenger_" + i;
-    input.placeholder = "Enter passenger full name";
+    input.placeholder =
+      "Enter passenger full name";
+
     input.required = true;
     input.maxLength = 120;
     input.dataset.passenger = String(i);
@@ -175,7 +246,7 @@ function updatePassengers() {
 }
 
 // ========================================
-// PHONE NUMBER VALIDATION
+// PHONE VALIDATION
 // ========================================
 
 function normalizePhone(value) {
@@ -201,12 +272,12 @@ function normalizePhone(value) {
 }
 
 // ========================================
-// FLIGHT DATE VALIDATION
+// FLIGHT DATE
 // ========================================
 
 function kenyaToday() {
   return new Date(
-    Date.now() + 3 * 60 * 60 * 1000
+    Date.now() + 10800000
   ).toISOString().slice(0, 10);
 }
 
@@ -252,17 +323,19 @@ async function api(endpoint, payload) {
       result = await response.json();
     } catch {
       throw new Error(
-        "The server returned an invalid response."
+        "Invalid server response."
       );
     }
 
     if (!response.ok || !result.success) {
       const error = new Error(
-        result.message || "Request unsuccessful."
+        result.message ||
+        "Request unsuccessful."
       );
 
       error.status = response.status;
-      error.paymentStatus = result.paymentStatus;
+      error.paymentStatus =
+        result.paymentStatus;
 
       throw error;
     }
@@ -283,27 +356,15 @@ function saveBooking() {
     return;
   }
 
-  try {
-    sessionStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(pendingBooking)
-    );
-  } catch {
-    showMessage(
-      "Keep this page open to check your payment.",
-      "warning"
-    );
-  }
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(pendingBooking)
+  );
 }
 
 function clearBooking() {
+  sessionStorage.removeItem(STORAGE_KEY);
   pendingBooking = null;
-
-  try {
-    sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage may be unavailable.
-  }
 }
 
 function lockForm(locked) {
@@ -324,48 +385,112 @@ function bookingCredentials() {
 }
 
 // ========================================
-// SUCCESSFUL BOOKING
+// EMAIL CONFIRMATION LINK
+// ========================================
+
+function addEmailLink(result) {
+  const subject =
+    "Flight Availability Confirmation - " +
+    pendingBooking.reference;
+
+  const body =
+    "Hello Aviation Nation Kenya,\n\n" +
+    "I have completed payment for my booking.\n\n" +
+    "Booking reference: " +
+    pendingBooking.reference + "\n" +
+    "Amount paid: " +
+    money(pendingBooking.amount) + "\n" +
+    "M-Pesa receipt: " +
+    (result.receiptNumber || "See payment record") +
+    "\n\nPlease confirm my requested flight availability.\n\n" +
+    "Thank you.";
+
+  const link =
+    document.createElement("a");
+
+  link.href =
+    "mailto:" + BUSINESS_EMAIL +
+    "?subject=" + encodeURIComponent(subject) +
+    "&body=" + encodeURIComponent(body);
+
+  link.textContent =
+    "Email Us to Confirm Flight Availability";
+
+  link.style.display = "block";
+  link.style.marginTop = "20px";
+  link.style.padding = "15px";
+  link.style.background = "#0d1828";
+  link.style.color = "#ffffff";
+  link.style.borderRadius = "8px";
+  link.style.textAlign = "center";
+  link.style.textDecoration = "none";
+  link.style.fontWeight = "bold";
+
+  message.appendChild(link);
+}
+
+// ========================================
+// SUCCESSFUL PAYMENT
 // ========================================
 
 function displayPaid(result) {
   pendingBooking.stage = "paid";
-  saveBooking();
+
+  try {
+    saveBooking();
+  } catch {
+    // Payment remains recorded on the server.
+  }
 
   lockForm(true);
 
-  if (result.bookingStatus === "confirmed") {
-    showMessage(
-      "PAYMENT SUCCESSFUL!\n\n" +
-      "Your helicopter booking is confirmed.\n\n" +
-      "Booking Reference: " +
-      pendingBooking.reference + "\n" +
-      "Amount Paid: " +
-      money(pendingBooking.amount) + "\n\n" +
-      "Please save your booking reference.\n" +
-      "Thank you for choosing Aviation Nation Kenya.",
-      "success"
-    );
+  const reviewRequired =
+    result.bookingStatus === "paid_requires_review";
 
-    submitButton.textContent = "Booking Confirmed";
+  showMessage(
+    "PAYMENT SUCCESSFUL!\n\n" +
 
-  } else {
-    showMessage(
-      "Your payment has been verified.\n\n" +
-      "Your flight requires further reconciliation.\n" +
-      "Do not make another payment.\n\n" +
-      "Booking Reference: " +
-      pendingBooking.reference,
-      "warning"
-    );
+    "Thank you for choosing Aviation Nation Kenya.\n\n" +
 
-    submitButton.textContent = "Payment Received";
-  }
+    "Booking Reference:\n" +
+    pendingBooking.reference + "\n\n" +
+
+    "Amount Paid: " +
+    money(pendingBooking.amount) + "\n\n" +
+
+    "M-Pesa Receipt: " +
+    (result.receiptNumber || "Recorded") + "\n\n" +
+
+    "Payment Status: PAID\n\n" +
+
+    "Flight Status: " +
+    (reviewRequired
+      ? "Requires review"
+      : "Awaiting availability confirmation") +
+
+    "\n\nYour flight is not yet confirmed.\n\n" +
+
+    "Please email " + BUSINESS_EMAIL +
+    " with your booking reference to confirm availability.\n\n" +
+
+    "A full refund will be provided if your requested " +
+    "flight cannot be fulfilled.\n\n" +
+
+    "Please save your booking reference.",
+
+    reviewRequired ? "warning" : "success"
+  );
+
+  addEmailLink(result);
+
+  submitButton.textContent =
+    "Payment Received";
 
   submitButton.disabled = true;
 }
 
 // ========================================
-// AUTOMATIC PAYMENT VERIFICATION
+// PAYMENT STATUS
 // ========================================
 
 async function checkPayment() {
@@ -375,16 +500,27 @@ async function checkPayment() {
   );
 
   if (result.paymentStatus === "paid") {
+    if (
+      result.reference !== pendingBooking.reference ||
+      result.amount !== pendingBooking.amount ||
+      result.currency !== "KES"
+    ) {
+      throw new Error(
+        "Payment details require verification."
+      );
+    }
+
     displayPaid(result);
     return true;
   }
 
   if (result.paymentStatus === "requires_review") {
     showMessage(
-      "Your payment is being reconciled.\n" +
+      "Your payment requires reconciliation.\n\n" +
       "Do not pay again.\n\n" +
       "Booking Reference: " +
-      pendingBooking.reference,
+      pendingBooking.reference + "\n\n" +
+      "Contact: " + BUSINESS_EMAIL,
       "warning"
     );
 
@@ -394,6 +530,10 @@ async function checkPayment() {
   return false;
 }
 
+// ========================================
+// AUTOMATIC PAYMENT VERIFICATION
+// ========================================
+
 async function pollPayment() {
   if (polling || !pendingBooking) {
     return;
@@ -402,7 +542,9 @@ async function pollPayment() {
   polling = true;
 
   submitButton.disabled = true;
-  submitButton.textContent = "Verifying Payment...";
+
+  submitButton.textContent =
+    "Verifying Payment...";
 
   try {
     for (let attempt = 0; attempt < 18; attempt++) {
@@ -411,24 +553,26 @@ async function pollPayment() {
       );
 
       try {
-        const completed = await checkPayment();
+        const completed =
+          await checkPayment();
 
         if (completed) {
           return;
         }
 
       } catch {
-        // Continue checking without requesting
-        // another M-Pesa payment.
+        // Continue checking the same transaction.
+        // Never automatically send another STK Push.
       }
     }
 
     showMessage(
       "Payment confirmation is still pending.\n\n" +
-      "Do not make another payment.\n" +
+      "Do not make another payment.\n\n" +
       "Use Check Payment Status below.\n\n" +
       "Booking Reference: " +
-      pendingBooking.reference,
+      pendingBooking.reference + "\n\n" +
+      "Support: " + BUSINESS_EMAIL,
       "warning"
     );
 
@@ -440,13 +584,15 @@ async function pollPayment() {
       pendingBooking.stage !== "paid"
     ) {
       submitButton.disabled = false;
-      submitButton.textContent = "Check Payment Status";
+
+      submitButton.textContent =
+        "Check Payment Status";
     }
   }
 }
 
 // ========================================
-// AUTOMATIC MPESA STK PUSH
+// MPESA PAYMENT
 // ========================================
 
 async function initiatePayment() {
@@ -468,9 +614,11 @@ async function initiatePayment() {
   }
 
   if (
+    status.reference !== pendingBooking.reference ||
     status.amount !== pendingBooking.amount ||
     status.currency !== "KES" ||
-    status.bookingStatus !== "availability_approved"
+    status.bookingStatus !== "awaiting_payment" ||
+    status.paymentStatus !== "unpaid"
   ) {
     throw new Error(
       "Booking details require verification."
@@ -480,24 +628,39 @@ async function initiatePayment() {
   if (!status.paymentAllowed) {
     showMessage(
       "Online payments are currently unavailable " +
-      "or your reservation has expired. No new " +
-      "payment has been requested.",
+      "or your checkout has expired.\n\n" +
+      "No new payment has been requested.",
       "warning"
     );
 
-    submitButton.textContent = "Check Reservation";
+    submitButton.textContent =
+      "Check Checkout Status";
+
     return;
   }
 
   pendingBooking.stage = "payment";
-  saveBooking();
+
+  // Save recovery information before requesting payment.
+
+  try {
+    saveBooking();
+  } catch {
+    pendingBooking.stage = "checkout";
+
+    throw new Error(
+      "Unable to save payment recovery information. " +
+      "No payment has been requested."
+    );
+  }
 
   submitButton.disabled = true;
-  submitButton.textContent = "Sending M-Pesa Prompt...";
+
+  submitButton.textContent =
+    "Sending M-Pesa Prompt...";
 
   showMessage(
-    "Your aircraft reservation is ready.\n" +
-    "Sending the M-Pesa payment request...",
+    "Sending your M-Pesa payment request...",
     "info"
   );
 
@@ -509,18 +672,24 @@ async function initiatePayment() {
 
     showMessage(
       "M-PESA PAYMENT REQUEST SENT\n\n" +
+
       "Check your phone and enter your M-Pesa PIN " +
       "on the official M-Pesa prompt.\n\n" +
-      "Amount: " + money(pendingBooking.amount) + "\n" +
-      "Reference: " + pendingBooking.reference + "\n\n" +
-      "Your booking will be confirmed automatically " +
-      "after successful payment verification.",
+
+      "Amount: " +
+      money(pendingBooking.amount) + "\n\n" +
+
+      "Booking Reference: " +
+      pendingBooking.reference + "\n\n" +
+
+      "After successful payment, contact us by email " +
+      "to confirm your flight availability.",
       "info"
     );
 
   } catch {
     showMessage(
-      "The payment request could not be confirmed.\n" +
+      "The payment request could not be confirmed.\n\n" +
       "Do not request another payment until the " +
       "current transaction has been checked.\n\n" +
       "Reference: " + pendingBooking.reference,
@@ -532,7 +701,7 @@ async function initiatePayment() {
 }
 
 // ========================================
-// CREATE INSTANT BOOKING
+// CREATE SIMPLE BOOKING
 // ========================================
 
 async function createBooking() {
@@ -540,10 +709,22 @@ async function createBooking() {
     return;
   }
 
+  if (
+    !termsCheckbox ||
+    !termsNotice ||
+    !termsCheckbox.checked
+  ) {
+    throw new Error(
+      "Please accept the booking and refund conditions."
+    );
+  }
+
   const quote = calculatePrice();
 
   if (!quote) {
-    throw new Error("Select a valid flight package.");
+    throw new Error(
+      "Select a valid flight package."
+    );
   }
 
   if (quote.amount > MAX_PAYMENT) {
@@ -554,7 +735,10 @@ async function createBooking() {
 
   const data = new FormData(form);
 
-  const phone = normalizePhone(data.get("phone"));
+  const phone = normalizePhone(
+    data.get("phone")
+  );
+
   const mpesaPhone = normalizePhone(
     data.get("mpesaPhone")
   );
@@ -586,7 +770,9 @@ async function createBooking() {
 
   if (
     passengerList.length !== quote.seats ||
-    passengerList.some(passenger => !passenger.name)
+    passengerList.some(
+      passenger => !passenger.name
+    )
   ) {
     throw new Error(
       "Please enter all passenger names."
@@ -628,15 +814,19 @@ async function createBooking() {
       data.get("instructions") || ""
     ).trim(),
 
-    passengers: passengerList
+    passengers: passengerList,
+
+    termsAccepted: true,
+    termsVersion: TERMS_VERSION
   };
 
   submitButton.disabled = true;
-  submitButton.textContent = "Reserving Your Flight...";
+
+  submitButton.textContent =
+    "Preparing Payment...";
 
   showMessage(
-    "Checking aircraft availability and reserving " +
-    "your flight...",
+    "Preparing your booking and M-Pesa checkout...",
     "info"
   );
 
@@ -652,11 +842,12 @@ async function createBooking() {
     !/^[a-f0-9]{64}$/.test(result.accessToken) ||
     result.amount !== quote.amount ||
     result.currency !== "KES" ||
-    result.bookingStatus !== "availability_approved" ||
-    result.paymentStatus !== "unpaid"
+    result.bookingStatus !== "awaiting_payment" ||
+    result.paymentStatus !== "unpaid" ||
+    !Number.isFinite(result.expiresAt)
   ) {
     throw new Error(
-      "The reservation response could not be verified. " +
+      "Booking response could not be verified. " +
       "No payment has been requested."
     );
   }
@@ -666,7 +857,7 @@ async function createBooking() {
     accessToken: result.accessToken,
     amount: result.amount,
     expiresAt: result.expiresAt,
-    stage: "reserved"
+    stage: "checkout"
   };
 
   saveBooking();
@@ -674,25 +865,28 @@ async function createBooking() {
 
   if (!result.paymentAllowed) {
     showMessage(
-      "Aircraft reserved successfully.\n\n" +
+      "Booking request created successfully.\n\n" +
       "Online payments are currently disabled.\n" +
       "No money has been requested.\n\n" +
       "Reference: " + result.reference,
       "warning"
     );
 
-    submitButton.textContent = "Check Reservation";
+    submitButton.textContent =
+      "Check Checkout Status";
+
     return;
   }
 
-  // Automatically initiate M-Pesa.
-  // No manual approval or additional checkout screen.
+  // Proceed directly to M-Pesa.
+  // No aircraft availability check.
+  // No operator approval before payment.
 
   await initiatePayment();
 }
 
 // ========================================
-// BOOKING FORM SUBMISSION
+// FORM SUBMISSION
 // ========================================
 
 form.addEventListener("submit", async event => {
@@ -709,13 +903,21 @@ form.addEventListener("submit", async event => {
     if (!pendingBooking) {
       await createBooking();
 
-    } else if (pendingBooking.stage === "reserved") {
-      if (pendingBooking.expiresAt <= Date.now()) {
+    } else if (
+      pendingBooking.stage === "checkout"
+    ) {
+      if (
+        pendingBooking.expiresAt <= Date.now()
+      ) {
         clearBooking();
         lockForm(false);
 
+        if (termsCheckbox) {
+          termsCheckbox.checked = false;
+        }
+
         showMessage(
-          "Your unpaid reservation has expired. " +
+          "Your unpaid checkout has expired. " +
           "Please submit a new booking.",
           "warning"
         );
@@ -725,14 +927,19 @@ form.addEventListener("submit", async event => {
 
       await initiatePayment();
 
-    } else if (pendingBooking.stage === "payment") {
-      const completed = await checkPayment();
+    } else if (
+      pendingBooking.stage === "payment"
+    ) {
+      const completed =
+        await checkPayment();
 
       if (!completed) {
         await pollPayment();
       }
 
-    } else if (pendingBooking.stage === "paid") {
+    } else if (
+      pendingBooking.stage === "paid"
+    ) {
       await checkPayment();
     }
 
@@ -750,13 +957,15 @@ form.addEventListener("submit", async event => {
       lockForm(false);
       updatePrice();
 
-    } else if (pendingBooking.stage !== "paid") {
+    } else if (
+      pendingBooking.stage !== "paid"
+    ) {
       submitButton.disabled = false;
 
       submitButton.textContent =
         pendingBooking.stage === "payment"
           ? "Check Payment Status"
-          : "Check Reservation";
+          : "Check Checkout Status";
     }
   }
 });
@@ -765,9 +974,15 @@ form.addEventListener("submit", async event => {
 // LIVE PRICE UPDATES
 // ========================================
 
-duration.addEventListener("change", updatePrice);
+duration.addEventListener(
+  "change",
+  updatePrice
+);
 
-bookingType.addEventListener("change", updatePrice);
+bookingType.addEventListener(
+  "change",
+  updatePrice
+);
 
 seats.addEventListener("input", () => {
   updatePassengers();
@@ -791,16 +1006,62 @@ if (privateButton) {
 }
 
 // ========================================
-// RESTORE EXISTING BOOKING
+// RECOVER BOOKING SESSION
 // ========================================
 
 async function restoreBooking() {
   try {
-    const stored = sessionStorage.getItem(
-      STORAGE_KEY
-    );
+    const stored =
+      sessionStorage.getItem(STORAGE_KEY);
 
     if (!stored) {
+      // Prevent an older unresolved payment
+      // from being accidentally repeated.
+
+      for (const oldKey of [
+        "ank_instant_booking",
+        "ank_pending_booking"
+      ]) {
+        const oldStored =
+          sessionStorage.getItem(oldKey);
+
+        if (!oldStored) {
+          continue;
+        }
+
+        const oldBooking =
+          JSON.parse(oldStored);
+
+        if (
+          oldBooking &&
+          ["payment", "processing"].includes(
+            oldBooking.stage
+          )
+        ) {
+          pendingBooking = {
+            ...oldBooking,
+            stage: "payment"
+          };
+
+          lockForm(true);
+
+          submitButton.textContent =
+            "Check Payment Status";
+
+          submitButton.disabled = false;
+
+          showMessage(
+            "An earlier payment requires verification. " +
+            "Do not make another payment.\n\n" +
+            "Reference: " +
+            pendingBooking.reference,
+            "warning"
+          );
+
+          return;
+        }
+      }
+
       return;
     }
 
@@ -813,7 +1074,7 @@ async function restoreBooking() {
       typeof saved.accessToken !== "string" ||
       !/^[a-f0-9]{64}$/.test(saved.accessToken) ||
       !Number.isInteger(saved.amount) ||
-      !["reserved", "payment", "paid"].includes(
+      !["checkout", "payment", "paid"].includes(
         saved.stage
       )
     ) {
@@ -823,7 +1084,7 @@ async function restoreBooking() {
     pendingBooking = saved;
 
     if (
-      saved.stage === "reserved" &&
+      saved.stage === "checkout" &&
       saved.expiresAt <= Date.now()
     ) {
       clearBooking();
@@ -832,19 +1093,22 @@ async function restoreBooking() {
 
     lockForm(true);
 
-    totalAmount.textContent = money(saved.amount);
+    totalAmount.textContent =
+      money(saved.amount);
 
     showMessage(
       "Existing booking recovered.\n\n" +
-      "Reference: " + saved.reference + "\n" +
+      "Reference: " + saved.reference + "\n\n" +
       "Amount: " + money(saved.amount),
       "info"
     );
 
     submitButton.textContent =
-      saved.stage === "reserved"
-        ? "Check Reservation"
+      saved.stage === "checkout"
+        ? "Check Checkout Status"
         : "Check Payment Status";
+
+    submitButton.disabled = false;
 
     if (saved.stage === "paid") {
       await checkPayment();
@@ -854,7 +1118,8 @@ async function restoreBooking() {
     if (pendingBooking) {
       showMessage(
         "Unable to recover the current booking status. " +
-        "Do not make another payment.",
+        "Do not make another payment.\n\n" +
+        "Contact: " + BUSINESS_EMAIL,
         "warning"
       );
     }
@@ -865,10 +1130,12 @@ async function restoreBooking() {
 // INITIALIZE WEBSITE
 // ========================================
 
-const year = document.getElementById("year");
+const year =
+  document.getElementById("year");
 
 if (year) {
-  year.textContent = new Date().getFullYear();
+  year.textContent =
+    new Date().getFullYear();
 }
 
 seats.min = "1";
